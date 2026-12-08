@@ -15,31 +15,42 @@
 
 JellyVault turns your Jellyfin library into a streaming-service style home: trending titles, recommendations from what
 you watched, studios and genres. Titles you don't have yet open on a full page, and one button sends them to Radarr or
-Sonarr.
+Sonarr. The *Minuit* design keeps it calm on a big screen: a top bar instead of a side menu, soft ambient light taken
+from the artwork, glass controls and one consistent type scale.
 
-**Help:** the [user guide](docs/help/en.md) covers installation, the TMDB key, Radarr/Sonarr, requests, ratings, updates
-and troubleshooting.
+**Help:** the [user guide](docs/help/en.md) covers installation, getting around, the TMDB key, Radarr/Sonarr, requests,
+ratings, Trakt and MDBList, sound on TV speakers, updates and troubleshooting.
 
 ![JellyVault, home screen](docs/screenshots/home.jpg)
 
 ## What JellyVault does
 
-- **Home in rows**: continue watching, trending, *Because you watched…*, *Movies for you*, your TMDB watchlist and
-  themed shelves.
+- **Home in rows**: continue watching, trending with a top 10, *Because you watched…* (up to 20 titles per row, the
+  seed title changes over the week), *Movies for you*, your favourite directors, your TMDB watchlist and themed
+  shelves. The last home is shown at once when the app starts, then refreshed in the background.
 - **Discover pages** for movies and series: recommendations, genres, studios & sagas or networks, and trending rows per
   streaming platform.
-- **Full-screen title pages** with cast, trailer and *More like this*, and playback of the copy you own.
+- **Full-screen title pages** with cast, trailer (from TMDB when your server has none), *More like this*, and playback
+  of the copy you own. Series pages switch seasons in place, show the episodes and resume where you stopped. The ⋯
+  button opens a side panel with every other action: watched, favourites, version, audio and subtitles, delete.
 - **Requests**: a movie to Radarr, a series, a season or all seasons to Sonarr, with the download status on the title
   page.
-- **Search** across your library and TMDB at once.
+- **Search** across your library and TMDB at once, with a built-in keyboard or the microphone. Before you type, every
+  genre is there, movies or series, your favourite genres first.
 - **TMDB account link**: your ratings and watchlist feed the recommendations and mark rated titles as seen.
-- **Jellyfin client** features inherited from Wholphin: library views, ExoPlayer playback, subtitles, live TV, music,
-  trickplay.
+- **Optional sources**: with a free [Trakt](https://trakt.tv) key, *Trending on Trakt*, *Most anticipated* and *Popular on
+  Trakt* rows; with a free [MDBList](https://mdblist.com) key, IMDb, Rotten Tomatoes, Metacritic and Letterboxd ratings
+  on title pages and *IMDb Top 250* rows.
+- **Stereo sound for TV speakers**: 5.1 and 7.1 tracks are mixed to stereo on the TV with the voices kept clear, and an
+  optional *Boost voices* mode for dialogue under loud music.
+- **Jellyfin client**: library views, ExoPlayer playback, HDR and Dolby Vision, subtitles, live TV, music, trickplay.
 - **Languages**: interface in English and French; TMDB titles, synopses and genres follow the interface language.
 
 ![JellyVault, title page](docs/screenshots/title.jpg)
 
 ![JellyVault, requesting a series](docs/screenshots/request.jpg)
+
+![JellyVault, more options](docs/screenshots/options.jpg)
 
 | | |
 |---|---|
@@ -50,9 +61,10 @@ and troubleshooting.
 
 ## Privacy
 
-Everything stays on the TV. Your TMDB key and your Radarr/Sonarr addresses, keys and passwords are stored on the device
-only. JellyVault talks to your Jellyfin server, TMDB, your Radarr/Sonarr servers, a public weekly top 10 list,
-and GitHub to check for updates. No analytics: after a crash, the report is sent only if you accept it, and only to your own
+Everything stays on the TV. Your TMDB, Trakt and MDBList keys and your Radarr/Sonarr addresses, keys and passwords are
+stored on the device only. JellyVault talks to your Jellyfin server, TMDB, your Radarr/Sonarr servers, a public weekly
+top 10 list, and GitHub to check for updates. Trakt and MDBList are contacted only once you enter their keys, and only
+with title ids (no account, no library, no server address). No analytics: after a crash, the report is sent only if you accept it, and only to your own
 Jellyfin server.
 
 ## Installation
@@ -68,8 +80,9 @@ Release APKs are signed with the certificate SHA-256 `83:B0:BB:A4:E1:ED:00:73:2C
 Requirements: Android TV or Fire TV with Android 6.0 or later, a Jellyfin server `10.10.x` or `10.11.x`. A free
 [TMDB API key](https://www.themoviedb.org/settings/api) for discovery, and Radarr/Sonarr if you want requests.
 
-Then follow the [user guide](docs/help/en.md): Jellyfin sign-in, TMDB key in *Settings › TMDB & IMDb ratings*, and the
-*Radarr* and *Sonarr* entries of the settings.
+Then follow the [user guide](docs/help/en.md): Jellyfin sign-in, TMDB key in *Settings › TMDB & IMDb ratings*, the
+*Radarr* and *Sonarr* entries of the settings, and optionally the Trakt and MDBList keys in *Settings › Advanced
+Settings › Catalog*.
 
 ## Known limitations
 
@@ -110,10 +123,12 @@ request.
 - [TMDB](https://www.themoviedb.org) for titles, images and metadata. This product uses the TMDB API but is not endorsed
   or certified by TMDB.
 - [Radarr](https://radarr.video) and [Sonarr](https://sonarr.tv) for movie and series requests.
+- [Trakt](https://trakt.tv) and [MDBList](https://mdblist.com) for the optional trending lists and ratings.
 
 ## License
 
 GPL-2.0, see [LICENSE](LICENSE). The code is modified from Wholphin by damontecres (GPL-2.0); modifications since 2026.
 
-Jellyfin, TMDB, Android TV and Fire TV are trademarks of their respective owners; names, logos and posters in
-the screenshots belong to their owners. JellyVault is an independent project, not affiliated with or endorsed by them.
+Jellyfin, TMDB, Trakt, MDBList, IMDb, Rotten Tomatoes, Metacritic, Letterboxd, Android TV and Fire TV are trademarks
+of their respective owners; their names and logos are used only to show where a rating comes from. Names, logos and
+posters in the screenshots belong to their owners. JellyVault is an independent project, not affiliated with or endorsed by them.

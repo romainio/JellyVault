@@ -3,8 +3,6 @@
     <string name="about">เกี่ยวกับแอปนี้</string>
     <string name="active_recordings">การบันทึกที่ใช้งานอยู่</string>
     <string name="add_favorite">ชื่นชอบ</string>
-    <string name="add_server">เพิ่มเซิร์ฟเวอร์</string>
-    <string name="add_user">เพิ่มผู้ใช้</string>
     <string name="audio">เสียง</string>
     <string name="birthplace">บ้านเกิด</string>
     <string name="bitrate">บิตเรท</string>
@@ -125,8 +123,6 @@
     <string name="voice_error_start_failed">ไม่สามารถเริ่มการจดจำเสียงได้</string>
     <string name="voice_error_timeout">การจดจำเสียงหมดเวลา</string>
     <string name="retry">ทำซ้ำ</string>
-    <string name="select_server">เลือกเซิร์ฟเวอร์</string>
-    <string name="select_user">เลือกผู้ใช้งาน</string>
     <string name="show_debug_info">แสดงข้อมูลการแก้ไขข้อบกพร่อง</string>
     <string name="show_next_up_when">แสดงตอนถัดไป</string>
     <string name="show">แสดง</string>
@@ -468,7 +464,6 @@
     <string name="volume_medium">ปานกลาง</string>
     <string name="volume_high">ดัง</string>
     <string name="volume_full">ดังสุด</string>
-    <string name="purple">ม่วง</string>
     <string name="orange">ส้ม</string>
     <string name="bold_blue">ฟ้าใส</string>
     <string name="black">ดำ</string>

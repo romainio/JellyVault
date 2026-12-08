@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -71,7 +72,6 @@ fun SwitchUserContent(
 
     val state by viewModel.state.collectAsState()
 
-    val currentUser by viewModel.serverRepository.currentUserFlow.collectAsState(null)
     var showAddUser by remember { mutableStateOf(false) }
     var addUser by remember(server) { mutableStateOf<JellyfinUser?>(null) }
     var username by remember(addUser) { mutableStateOf(addUser?.name ?: "") }
@@ -133,56 +133,31 @@ fun SwitchUserContent(
             Box(
                 modifier = modifier.dimAndBlur(showAddUser || switchUserWithPin != null),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.Center)
-                            .padding(16.dp),
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.select_user),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
+                UserList(
+                    users = state.users,
+                    serverLabel = serverLabel(server),
+                    onSwitchUser = { user ->
+                        if (user.accessToken == null || user.requireLogin) {
+                            showAddUserDialog(user)
+                        } else if (user.hasPin) {
+                            switchUserWithPin = user
+                        } else {
+                            trySwitchUser(user)
+                        }
+                    },
+                    onAddUser = {
+                        showAddUserDialog(null)
+                    },
+                    onRemoveUser = { user ->
+                        viewModel.removeUser(user)
+                    },
+                    onSwitchServer = {
+                        viewModel.setupNavigationManager.navigateTo(
+                            SetupDestination.ServerList,
                         )
-                        Text(
-                            text = server.name ?: server.url,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    UserList(
-                        users = state.users,
-                        currentUser = currentUser,
-                        onSwitchUser = { user ->
-                            if (user.accessToken == null || user.requireLogin) {
-                                showAddUserDialog(user)
-                            } else if (user.hasPin) {
-                                switchUserWithPin = user
-                            } else {
-                                trySwitchUser(user)
-                            }
-                        },
-                        onAddUser = {
-                            showAddUserDialog(null)
-                        },
-                        onRemoveUser = { user ->
-                            viewModel.removeUser(user)
-                        },
-                        onSwitchServer = {
-                            viewModel.setupNavigationManager.navigateTo(
-                                SetupDestination.ServerList,
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
                 when (state.serverVersionSupported) {
                     ServerVersionSupported.SUPPORTED -> {}
 
@@ -452,3 +427,13 @@ private fun UserStateError(
         else -> {}
     }
 }
+
+/** "Home server, jellyfin.local": the server's name and its address without the scheme */
+fun serverLabel(server: JellyfinServer): String {
+    val host = serverHost(server.url)
+    val name = server.name?.ifBlank { null }
+    return if (name == null || name == host) host else "$name, $host"
+}
+
+/** The address as people read it: no http(s)://, no trailing slash */
+fun serverHost(url: String): String = url.replace(Regex("^https?://"), "").trimEnd('/')

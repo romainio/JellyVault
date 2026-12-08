@@ -41,6 +41,7 @@ import tv.jellyvault.app.ui.components.ErrorMessage
 import tv.jellyvault.app.ui.components.ExpandablePlayButtons
 import tv.jellyvault.app.ui.components.HeaderUtils
 import tv.jellyvault.app.ui.components.LoadingPage
+import tv.jellyvault.app.ui.components.LoadingSkeleton
 import tv.jellyvault.app.ui.components.Optional
 import tv.jellyvault.app.ui.components.rememberBackAction
 import tv.jellyvault.app.ui.data.AddPlaylistViewModel
@@ -120,7 +121,7 @@ fun EpisodeDetails(
         DataLoadingState.Loading,
         DataLoadingState.Pending,
         -> {
-            LoadingPage(modifier)
+            LoadingPage(modifier, skeleton = LoadingSkeleton.TITLE)
         }
 
         is DataLoadingState.Success<BaseItem> -> {
@@ -161,6 +162,7 @@ fun EpisodeDetails(
                             canRemoveContinueWatching = false,
                             canRemoveNextUp = false,
                             actions = contextActions,
+                            asOptionsSheet = true,
                         )
                 },
                 watchOnClick = {

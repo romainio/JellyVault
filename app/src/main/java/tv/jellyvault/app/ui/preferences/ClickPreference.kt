@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.tv.material3.ListItem
+import androidx.tv.material3.ListItemDefaults
+import tv.jellyvault.app.ui.theme.jv.JvShapes
 
 @Composable
 fun ClickPreference(
@@ -16,6 +18,7 @@ fun ClickPreference(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     ListItem(
+        shape = ListItemDefaults.shape(JvShapes.Button),
         selected = false,
         onClick = onClick,
         onLongClick = onLongClick,

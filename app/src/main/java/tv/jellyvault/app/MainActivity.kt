@@ -82,15 +82,18 @@ import tv.jellyvault.app.ui.collectLatestIn
 import tv.jellyvault.app.ui.components.LoadingPage
 import tv.jellyvault.app.ui.components.StartupIntro
 import tv.jellyvault.app.ui.launchDefault
+import tv.jellyvault.app.ui.main.HomeSnapshotStore
 import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.playback.PlayExternalViewModel
 import tv.jellyvault.app.ui.showToast
 import tv.jellyvault.app.ui.theme.JellyVaultTheme
 import tv.jellyvault.app.ui.theme.colors.PurpleThemeColors
+import tv.jellyvault.app.ui.theme.jv.JvColors
 import tv.jellyvault.app.ui.util.ProvideLocalClock
 import tv.jellyvault.app.util.DebugLogTree
 import tv.jellyvault.app.util.ExceptionHandler
 import tv.jellyvault.app.util.JvDispatchers
+import tv.jellyvault.app.util.JvStartup
 import tv.jellyvault.app.util.requestSerializersModule
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -171,7 +174,9 @@ class MainActivity : AppCompatActivity() {
 
     @OptIn(ExperimentalTvMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        JvStartup.mark("activity.onCreate")
+        // Injection of the activity's services (the Hilt graph) happens in super.onCreate
+        JvStartup.section("activity.inject") { super.onCreate(savedInstanceState) }
         instance = this
         Timber.i("MainActivity.onCreate: savedInstanceState is null=${savedInstanceState == null}")
         lifecycle.addObserver(playbackLifecycleObserver)
@@ -249,6 +254,7 @@ class MainActivity : AppCompatActivity() {
                 // full-screen pass less per frame for the TV GPU)
                 Surface(Modifier.fillMaxSize(), colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
                     val userPreferences by userPreferencesService.flow.collectAsState(null)
+                    if (userPreferences != null) JvStartup.mark("prefs.ready")
                     // The intro covers the start until the home is filled (rows and posters), or another first screen is there
                     val homeFilled by startupGate.open.collectAsState()
                     val setupScreen = setupNavigationManager.backStack.lastOrNull()
@@ -267,12 +273,13 @@ class MainActivity : AppCompatActivity() {
                             Timber.i("Showing loading page")
                             showLoading = true
                         }
-                        // Black right away: neither the window nor the surface above paint a background any more
+                        // Midnight right away, like the splash and the intro: neither the window nor the surface above
+                        // paint a background any more
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .background(Color.Black),
+                                    .background(JvColors.Night),
                         ) {
                             if (showLoading) LoadingPage()
                         }
@@ -307,10 +314,12 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     }
-                    StartupIntro(ready = introReady, modifier = Modifier.fillMaxSize())
+                    val homeFromSnapshot by startupGate.fromSnapshot.collectAsState()
+                    StartupIntro(ready = introReady, quick = homeFromSnapshot, modifier = Modifier.fillMaxSize())
                 }
             }
         }
+        JvStartup.mark("activity.contentSet")
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -455,6 +464,7 @@ class MainActivityViewModel
         private val backdropService: BackdropService,
         private val appUpgradeHandler: AppUpgradeHandler,
         private val intentService: IntentService,
+        private val homeSnapshotStore: HomeSnapshotStore,
     ) : ViewModel() {
         private val mutex = Mutex()
 
@@ -532,11 +542,14 @@ class MainActivityViewModel
                                 ?.user
                                 ?.isProtected == true
                         if (prefs.signInAutomatically && !profileProtected) {
+                            val serverId = prefs.currentServerId?.toUUIDOrNull()
+                            val userId = prefs.currentUserId?.toUUIDOrNull()
+                            // The last home is read from disk while the session is restored over the network
+                            if (serverId != null && userId != null) homeSnapshotStore.preload(serverId, userId)
                             val current =
-                                serverRepository.restoreSession(
-                                    prefs.currentServerId?.toUUIDOrNull(),
-                                    prefs.currentUserId?.toUUIDOrNull(),
-                                )
+                                JvStartup.trace("session.restore") {
+                                    serverRepository.restoreSession(serverId, userId)
+                                }
                             if (current != null) {
                                 if (current.user.isProtected) {
                                     setupNavigationManager.navigateTo(
@@ -546,6 +559,7 @@ class MainActivityViewModel
                                     )
                                 } else {
                                     // Restored
+                                    JvStartup.mark("session.restored")
                                     setupNavigationManager.navigateTo(
                                         SetupDestination.AppContent(
                                             current,
@@ -593,7 +607,8 @@ class MainActivityViewModel
                 mutex.withLock {
                     try {
                         Timber.v("Updating userDto")
-                        serverRepository.updateUserDto()
+                        // Not again right after the launch restored the session (one server request less on the way)
+                        serverRepository.updateUserDto(maxAgeMs = USER_FRESH_MS)
                     } catch (ex: Exception) {
                         Timber.w(ex, "Error during appResume")
                     }
@@ -601,6 +616,9 @@ class MainActivityViewModel
             }
         }
     }
+
+/** A user read from the server this recently is not read again when the app comes to the front */
+private const val USER_FRESH_MS = 30_000L
 
 private val Destination?.isPlayback: Boolean
     get() =

@@ -28,8 +28,6 @@ object JvFocus {
     const val CARD_SCALE = 1.10f
     const val BUTTON_SCALE = 1.06f
     val BORDER = 2.dp
-    val GLOW_ELEVATION = 18.dp
-    const val GLOW_ALPHA = 0.6f
 }
 
 /**
@@ -47,7 +45,7 @@ fun rememberAnimatorScale(): Float {
 }
 
 /**
- * Focus look of every card: bigger, white ring and a soft shadow on the focused card only.
+ * Focus look of every card: bigger, white ring and a soft halo of light on the focused card only.
  * No vertical lift: moving the focused card changes its position for D-pad navigation and Down then lands on the card beside it
  */
 object JvCardDefaults {
@@ -57,13 +55,15 @@ object JvCardDefaults {
     @Composable
     fun border(shape: Shape = JvShapes.Poster) =
         CardDefaults.border(
-            focusedBorder = Border(BorderStroke(JvFocus.BORDER, MaterialTheme.colorScheme.border), shape = shape),
+            // A fine light edge (the halo and the sheen carry the focus)
+            focusedBorder = Border(BorderStroke(JvFocus.BORDER, JvColors.Text.copy(alpha = 0.55f)), shape = shape),
         )
 
     @Composable
     fun glow() =
         CardDefaults.glow(
-            focusedGlow = Glow(elevationColor = Color.Black.copy(alpha = JvFocus.GLOW_ALPHA), elevation = JvFocus.GLOW_ELEVATION),
+            // The picture's own coloured halo (ArtGlow) replaces the shadow
+            focusedGlow = Glow.None,
         )
 
     @Composable

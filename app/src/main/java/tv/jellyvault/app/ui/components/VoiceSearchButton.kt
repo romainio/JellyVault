@@ -376,7 +376,7 @@ private fun VoiceSearchOverlay(
                 ) {
                     Text(
                         text = statusText,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = if (errorMessage != null) errorColor else Color.White,
                         modifier = Modifier.semantics { contentDescription = accessibilityDescription },
                     )

@@ -3,8 +3,6 @@
     <string name="about">Over</string>
     <string name="active_recordings">Actieve opnames</string>
     <string name="add_favorite">Aan favorieten toevoegen</string>
-    <string name="add_server">Server toevoegen</string>
-    <string name="add_user">Gebruiker toevoegen</string>
     <string name="audio">Audio</string>
     <string name="birthplace">Geboorteplaats</string>
     <string name="bitrate">Bitsnelheid</string>
@@ -99,8 +97,6 @@
     <string name="search_and_download"><![CDATA[Zoeken en downloaden]]></string>
     <string name="search">Zoeken</string>
     <string name="searching">Aan het zoeken…</string>
-    <string name="select_server">Kies een server</string>
-    <string name="select_user">Kies een gebruiker</string>
     <string name="show_debug_info">Foutopsporingsinformatie tonen</string>
     <string name="show_next_up_when">Wachtrij tonen</string>
     <string name="show">Tonen</string>
@@ -479,7 +475,6 @@
     <string name="volume_medium">Middel</string>
     <string name="volume_high">Hoog</string>
     <string name="volume_full">Volledig</string>
-    <string name="purple">Paars</string>
     <string name="orange">Oranje</string>
     <string name="bold_blue">Felblauw</string>
     <string name="black">Zwart</string>

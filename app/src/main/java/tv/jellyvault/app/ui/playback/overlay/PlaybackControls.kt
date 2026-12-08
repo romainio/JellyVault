@@ -108,6 +108,9 @@ sealed interface PlaybackAction {
         val index: Int,
     ) : PlaybackAction
 
+    /** Turn the stereo sound option (down-mix for TVs without a sound system) on or off */
+    data object ToggleStereoSound : PlaybackAction
+
     data class PlaybackSpeed(
         val value: Float,
     ) : PlaybackAction

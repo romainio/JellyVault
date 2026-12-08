@@ -43,6 +43,7 @@ import tv.jellyvault.app.ui.LocalImageUrlService
 import tv.jellyvault.app.ui.gt
 import tv.jellyvault.app.ui.isNotNullOrBlank
 import tv.jellyvault.app.ui.logCoilError
+import tv.jellyvault.app.ui.theme.jv.shimmer
 
 /**
  * Display an image for an item with optional overlay data
@@ -124,8 +125,10 @@ fun ItemCardImage(
     },
 ) {
     var imageError by remember(imageUrl) { mutableStateOf(false) }
+    var imageLoaded by remember(imageUrl) { mutableStateOf(false) }
     Box(
-        modifier = modifier,
+        // The shimmer shows in the card while its picture is on its way, then stops
+        modifier = modifier.shimmer(active = !imageLoaded && !imageError && imageUrl.isNotNullOrBlank()),
     ) {
         if (!imageError && imageUrl.isNotNullOrBlank()) {
             AsyncImage(
@@ -133,6 +136,7 @@ fun ItemCardImage(
                 contentDescription = name,
                 contentScale = contentScale,
                 alignment = Alignment.Center,
+                onSuccess = { imageLoaded = true },
                 onError = {
                     logCoilError(imageUrl, it.result)
                     imageError = true
@@ -248,11 +252,11 @@ fun ItemCardImageOverlay(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier
-                    .padding(4.dp)
+                    .padding(WatchedIconInset)
                     .align(Alignment.TopEnd),
         ) {
             if (watched && (watchedPercent == null || watchedPercent <= 0.0 || watchedPercent >= 100.0)) {
-                WatchedIcon(Modifier.size(24.dp))
+                WatchedIcon()
             }
             if (inLibrary) {
                 CornerText("✓")

@@ -4,27 +4,46 @@ import androidx.compose.ui.graphics.Color
 import tv.jellyvault.app.ui.theme.ThemeColors
 import tv.jellyvault.app.ui.theme.colors.PurpleThemeColors
 
-/** JellyVault palette */
+/** Minuit palette: a midnight-blue ground, cool white ink, one azure accent */
 object JvColors {
-    val Night = Color(0xFF1A1720)
-    val Surface = Color(0xFF242030)
-    val SurfaceHigh = Color(0xFF2E293B)
-    val Text = Color(0xFFF4F1F8)
-    val TextSecondary = Color(0xFFB7AFC4)
-    val Lavender = Color(0xFFCBB8FF)
-    val Glass = Text.copy(alpha = 0.14f)
-    val Error = Color(0xFFFF8A8A)
-    val ErrorContainer = Color(0xFF5C1F24)
+    val Night = Color(0xFF02071D)
+    val Surface = Color(0xFF071129)
+    val SurfaceHigh = Color(0xFF0F1C37)
+    val Text = Color(0xFFE7F0F9)
+
+    /** Meta lines and values: still readable over a picture */
+    val TextSecondary = Color(0xFFBDDCF7)
+
+    /** Captions and hints */
+    val TextMuted = Color(0xFF98A9C1)
+    val Rule = Color(0xFF1C2A48)
+    val RuleStrong = Color(0xFF364868)
+    val Accent = Color(0xFF6BCBF7)
+    val AccentDeep = Color(0xFF3483AD)
+    val OnAccent = Color(0xFF040C22)
+
+    /** Glass: a light wash over whatever is behind, with a brighter top edge */
+    val Glass = Text.copy(alpha = 0.10f)
+    val GlassStrong = Text.copy(alpha = 0.17f)
+    val GlassEdge = Text.copy(alpha = 0.24f)
+
+    /** Dark ground under chips and text that sit on pictures */
+    val Chip = Night.copy(alpha = 0.72f)
+    val Error = Color(0xFFF47C70)
+    val ErrorContainer = Color(0xFF4A1620)
 
     /** Favorite heart */
     val Heart = Color(0xFFFF5A6E)
 
     /** Delete, recording, destructive actions: readable on the dark page and on a focused (white) button */
     val Danger = Color(0xFFE5484D)
+
+    /** Profile avatar */
+    val Avatar = Color(0xFF00739D)
 }
 
 /**
- * The default Violet theme: dark schemes from the JellyVault palette, light schemes kept from the old purple theme
+ * The default Minuit theme: dark schemes from the JellyVault palette, light schemes kept from the old purple theme
  */
 val JvThemeColors: ThemeColors =
     object : ThemeColors {
@@ -33,26 +52,26 @@ val JvThemeColors: ThemeColors =
 
         override val darkSchemeMaterial =
             androidx.compose.material3.darkColorScheme(
-                primary = JvColors.Lavender,
-                onPrimary = JvColors.Night,
+                primary = JvColors.Accent,
+                onPrimary = JvColors.OnAccent,
                 primaryContainer = JvColors.SurfaceHigh,
                 onPrimaryContainer = JvColors.Text,
                 secondary = JvColors.TextSecondary,
                 onSecondary = JvColors.Night,
                 secondaryContainer = JvColors.Surface,
                 onSecondaryContainer = JvColors.Text,
-                tertiary = JvColors.Lavender,
-                onTertiary = JvColors.Night,
+                tertiary = JvColors.Accent,
+                onTertiary = JvColors.OnAccent,
                 background = JvColors.Night,
                 onBackground = JvColors.Text,
                 surface = JvColors.Night,
                 onSurface = JvColors.Text,
                 surfaceVariant = JvColors.SurfaceHigh,
                 onSurfaceVariant = JvColors.TextSecondary,
-                surfaceTint = JvColors.Lavender,
+                surfaceTint = JvColors.Accent,
                 inverseSurface = JvColors.Text,
                 inverseOnSurface = JvColors.Night,
-                inversePrimary = JvColors.Lavender,
+                inversePrimary = JvColors.Accent,
                 error = JvColors.Error,
                 onError = JvColors.Night,
                 errorContainer = JvColors.ErrorContainer,
@@ -67,32 +86,32 @@ val JvThemeColors: ThemeColors =
 
         override val darkScheme =
             androidx.tv.material3.darkColorScheme(
-                primary = JvColors.Lavender,
-                onPrimary = JvColors.Night,
+                primary = JvColors.Accent,
+                onPrimary = JvColors.OnAccent,
                 primaryContainer = JvColors.SurfaceHigh,
                 onPrimaryContainer = JvColors.Text,
                 secondary = JvColors.TextSecondary,
                 onSecondary = JvColors.Night,
                 secondaryContainer = JvColors.Surface,
                 onSecondaryContainer = JvColors.Text,
-                tertiary = JvColors.Lavender,
-                onTertiary = JvColors.Night,
+                tertiary = JvColors.Accent,
+                onTertiary = JvColors.OnAccent,
                 background = JvColors.Night,
                 onBackground = JvColors.Text,
                 surface = JvColors.Night,
                 onSurface = JvColors.Text,
                 surfaceVariant = JvColors.SurfaceHigh,
                 onSurfaceVariant = JvColors.TextSecondary,
-                surfaceTint = JvColors.Lavender,
+                surfaceTint = JvColors.Accent,
                 inverseSurface = JvColors.Text,
                 inverseOnSurface = JvColors.Night,
-                inversePrimary = JvColors.Lavender,
+                inversePrimary = JvColors.Accent,
                 error = JvColors.Error,
                 onError = JvColors.Night,
                 errorContainer = JvColors.ErrorContainer,
                 onErrorContainer = JvColors.Text,
                 scrim = Color.Black,
                 border = JvColors.Text,
-                borderVariant = JvColors.TextSecondary,
+                borderVariant = JvColors.RuleStrong,
             )
     }

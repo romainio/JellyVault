@@ -3,13 +3,13 @@ package tv.jellyvault.app.ui.detail.series
 import android.content.res.Resources
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -25,36 +25,47 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.extensions.ticks
 import org.jellyfin.sdk.model.serializer.toUUID
 import tv.jellyvault.app.R
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.data.ChosenStreams
 import tv.jellyvault.app.data.ExtrasItem
 import tv.jellyvault.app.data.model.BaseItem
 import tv.jellyvault.app.data.model.Person
 import tv.jellyvault.app.data.model.Trailer
-import tv.jellyvault.app.data.model.studioNames
 import tv.jellyvault.app.preferences.UserPreferences
 import tv.jellyvault.app.services.TrailerService
 import tv.jellyvault.app.ui.Cards
 import tv.jellyvault.app.ui.RequestOrRestoreFocus
 import tv.jellyvault.app.ui.cards.ExtrasRow
 import tv.jellyvault.app.ui.cards.ItemRow
-import tv.jellyvault.app.ui.cards.PersonRow
 import tv.jellyvault.app.ui.cards.SeasonCard
 import tv.jellyvault.app.ui.components.ButtonStyle
 import tv.jellyvault.app.ui.components.ConfirmDialog
@@ -65,32 +76,35 @@ import tv.jellyvault.app.ui.components.DeleteButton
 import tv.jellyvault.app.ui.components.DialogItem
 import tv.jellyvault.app.ui.components.DialogParams
 import tv.jellyvault.app.ui.components.ErrorMessage
-import tv.jellyvault.app.ui.components.ExpandableFaButton
 import tv.jellyvault.app.ui.components.ExpandablePlayButton
-import tv.jellyvault.app.ui.components.GenreText
 import tv.jellyvault.app.ui.components.HeaderUtils
 import tv.jellyvault.app.ui.components.LoadingPage
+import tv.jellyvault.app.ui.components.LoadingSkeleton
+import tv.jellyvault.app.ui.components.MoreButton
 import tv.jellyvault.app.ui.components.Optional
 import tv.jellyvault.app.ui.components.OverviewText
-import tv.jellyvault.app.ui.components.PersonContextActions
 import tv.jellyvault.app.ui.components.QuickDetails
 import tv.jellyvault.app.ui.components.TitleOrLogo
 import tv.jellyvault.app.ui.components.TrailerButton
+import tv.jellyvault.app.ui.components.VideoStreamDetails
 import tv.jellyvault.app.ui.components.rememberBackAction
 import tv.jellyvault.app.ui.data.AddPlaylistViewModel
 import tv.jellyvault.app.ui.data.ItemDetailsDialog
 import tv.jellyvault.app.ui.data.ItemDetailsDialogInfo
 import tv.jellyvault.app.ui.detail.CastDialog
 import tv.jellyvault.app.ui.detail.DETAIL_OVERVIEW_LINES
+import tv.jellyvault.app.ui.detail.ExternalRatingsFor
 import tv.jellyvault.app.ui.detail.PlaylistDialog
-import tv.jellyvault.app.ui.detail.SHOW_CAST
+import tv.jellyvault.app.ui.detail.movie.ResumeMeter
 import tv.jellyvault.app.ui.detail.rate.RateButton
+import tv.jellyvault.app.ui.dot
 import tv.jellyvault.app.ui.letNotEmpty
 import tv.jellyvault.app.ui.nav.BackdropGeometry
 import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.nav.DimBackdrop
 import tv.jellyvault.app.ui.nav.isScrolledToRows
 import tv.jellyvault.app.ui.rememberInt
+import tv.jellyvault.app.ui.seriesProductionYears
 import tv.jellyvault.app.ui.theme.jv.JvColors
 import tv.jellyvault.app.util.DataLoadingState
 import tv.jellyvault.app.util.ExceptionHandler
@@ -180,7 +194,7 @@ fun SeriesDetails(
         DataLoadingState.Loading,
         DataLoadingState.Pending,
         -> {
-            LoadingPage(modifier)
+            LoadingPage(modifier, skeleton = LoadingSkeleton.TITLE)
         }
 
         is DataLoadingState.Success<BaseItem> -> {
@@ -191,29 +205,29 @@ fun SeriesDetails(
             }
             val series = st.data
             val played = series.data.userData?.played ?: false
+            // Only a season change redraws the page; the focused episode is read when the row is (re)built
+            val seasonIndex by remember { viewModel.position.map { it.seasonTabIndex }.distinctUntilChanged() }
+                .collectAsState(viewModel.position.value.seasonTabIndex)
             SeriesDetailsContent(
                 preferences = preferences,
                 series = series,
                 seasons = state.seasons,
+                episodes = remember(state.episodes) { state.episodes.toRowState() },
+                selectedSeasonIndex = seasonIndex,
+                episodeIndex = viewModel.position.value.episodeRowIndex,
                 trailers = state.trailers,
                 extras = state.extras,
                 people = state.people,
                 similar = state.similar,
-                played = played,
-                favorite = series.data.userData?.isFavorite ?: false,
                 canDelete = state.canDeleteSeries,
+                nextUp = state.nextUp,
+                formatEpisode = state.formatEpisode,
+                chosenStreams = state.chosenStreams?.takeIf { it.itemId == state.formatEpisode?.id },
                 modifier = modifier,
                 onClickItem = { index, item ->
                     viewModel.navigateTo(item.destination())
                 },
-                onClickPerson = {
-                    viewModel.navigateTo(
-                        Destination.MediaItem(
-                            it.id,
-                            BaseItemKind.PERSON,
-                        ),
-                    )
-                },
+                // A season's menu: play, shuffle, mark watched, and "Go To" its full episode page (SeriesOverview)
                 onLongClickItem = { index, season ->
                     showContextMenu =
                         ContextMenu.ForBaseItem(
@@ -228,26 +242,32 @@ fun SeriesDetails(
                             actions = contextActions,
                         )
                 },
+                onSelectSeason = viewModel::selectSeason,
+                onFocusEpisode = { index ->
+                    viewModel.position.update { it.copy(episodeRowIndex = index) }
+                },
+                // Same as on the episode page: plays from where the episode stopped
+                onClickEpisode = { _, episode ->
+                    viewModel.navigateTo(Destination.Playback(episode.id, episode.resumeMs))
+                },
+                onLongClickEpisode = { _, episode ->
+                    showContextMenu =
+                        ContextMenu.ForBaseItem(
+                            fromLongClick = true,
+                            item = episode,
+                            chosenStreams = state.chosenStreams?.takeIf { it.itemId == episode.id },
+                            showGoTo = false,
+                            showStreamChoices = true,
+                            canDelete = viewModel.canDelete(episode, preferences.appPreferences),
+                            canRemoveContinueWatching = false,
+                            canRemoveNextUp = false,
+                            actions = contextActions,
+                        )
+                },
                 overviewOnClick = {
                     overviewDialog = ItemDetailsDialogInfo(series)
                 },
-                playOnClick = { shuffle ->
-                    if (shuffle) {
-                        viewModel.navigateTo(
-                            Destination.PlaybackList(
-                                itemId = series.id,
-                                shuffle = true,
-                            ),
-                        )
-                    } else {
-                        viewModel.playNextUp()
-                    }
-                },
-                watchOnClick = { showWatchConfirmation = true },
-                favoriteOnClick = {
-                    val favorite = series.data.userData?.isFavorite ?: false
-                    viewModel.setFavorite(series.id, !favorite, null)
-                },
+                playOnClick = viewModel::playNextUp,
                 trailerOnClick = {
                     TrailerService.onClick(context, it, viewModel::navigateTo)
                 },
@@ -322,328 +342,327 @@ fun SeriesDetails(
 
 private const val HEADER_ROW = 0
 private const val SEASONS_ROW = HEADER_ROW + 1
-private const val PEOPLE_ROW = SEASONS_ROW + 1
-private const val TRAILER_ROW = PEOPLE_ROW + 1
-private const val EXTRAS_ROW = TRAILER_ROW + 1
-private const val SIMILAR_ROW = EXTRAS_ROW + 1
+private const val EPISODES_ROW = SEASONS_ROW + 1
+private const val SIMILAR_ROW = EPISODES_ROW + 1
+private const val EXTRAS_ROW = SIMILAR_ROW + 1
 
+/**
+ * The series title page, top to bottom: the header and its buttons, the season switcher and the
+ * shown season's episodes, titles in the same genre, then the facts panel (who made it, cast, languages)
+ */
 @Composable
 fun SeriesDetailsContent(
     preferences: UserPreferences,
     series: BaseItem,
     seasons: List<BaseItem?>,
+    episodes: EpisodeRowState,
+    selectedSeasonIndex: Int,
+    episodeIndex: Int,
     similar: List<BaseItem>,
     trailers: List<Trailer>,
     extras: List<ExtrasItem>,
     people: List<Person>,
-    played: Boolean,
-    favorite: Boolean,
     canDelete: Boolean,
     onClickItem: (Int, BaseItem) -> Unit,
-    onClickPerson: (Person) -> Unit,
     onLongClickItem: (Int, BaseItem) -> Unit,
+    onSelectSeason: (Int) -> Unit,
+    onFocusEpisode: (Int) -> Unit,
+    onClickEpisode: (Int, BaseItem) -> Unit,
+    onLongClickEpisode: (Int, BaseItem) -> Unit,
     overviewOnClick: () -> Unit,
-    playOnClick: (Boolean) -> Unit,
-    watchOnClick: () -> Unit,
-    favoriteOnClick: () -> Unit,
+    playOnClick: () -> Unit,
     trailerOnClick: (Trailer) -> Unit,
     onClickExtra: (Int, ExtrasItem) -> Unit,
     onShowContextMenu: (ContextMenu) -> Unit,
     actions: ContextMenuActions,
     modifier: Modifier = Modifier,
+    nextUp: BaseItem? = null,
+    formatEpisode: BaseItem? = null,
+    chosenStreams: ChosenStreams? = null,
 ) {
-    val context = LocalContext.current
+    // Rows scrolled over the image: darken it so the posters and their titles stay readable
+    val listState = rememberLazyListState()
+    // (the backdrop service is not there in previews and tests)
+    if (!LocalInspectionMode.current) {
+        val scrolledToRows by remember { derivedStateOf { listState.isScrolledToRows() } }
+        DimBackdrop(if (scrolledToRows) BackdropGeometry.DIM_ROWS else 0f)
+    }
     val scope = rememberCoroutineScope()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     var position by rememberInt()
-    val focusRequesters = remember { List(SIMILAR_ROW + 1) { FocusRequester() } }
-    // Rows scrolled over the image: darken it so the posters and their titles stay readable
-    val listState = rememberLazyListState()
-    val scrolledToRows by remember { derivedStateOf { listState.isScrolledToRows() } }
-    DimBackdrop(if (scrolledToRows) BackdropGeometry.DIM_ROWS else 0f)
+    val focusRequesters = remember { List(EXTRAS_ROW + 1) { FocusRequester() } }
     val playFocusRequester = remember { FocusRequester() }
     RequestOrRestoreFocus(focusRequesters.getOrNull(position))
+    val headerOnFocus: (FocusState) -> Unit = {
+        if (it.isFocused) {
+            scope.launch(ExceptionHandler()) {
+                bringIntoViewRequester.bringIntoView()
+            }
+        }
+    }
+    val facts = rememberSeriesFacts(people, formatEpisode)
 
-    Box(
-        modifier = modifier,
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier.fillMaxSize(),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize(),
-        ) {
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(bottom = 80.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier,
+        item {
+            SeriesDetailsHeader(
+                series = series,
+                seasonCount = seasons.size,
+                chosenStreams = chosenStreams,
+                numberOfVersions = formatEpisode?.data?.mediaSourceCount ?: 0,
+                showLogo = preferences.appPreferences.interfacePreferences.showLogos,
+                overviewOnClick = overviewOnClick,
+                bringIntoViewRequester = bringIntoViewRequester,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .bringIntoViewRequester(bringIntoViewRequester)
+                        .padding(top = HeaderUtils.topPadding, bottom = 16.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier =
+                    Modifier
+                        .padding(start = HeaderUtils.startPadding)
+                        .focusRequester(focusRequesters[HEADER_ROW])
+                        .focusRestorer(playFocusRequester)
+                        .focusGroup()
+                        .padding(bottom = 16.dp),
             ) {
-                item {
-                    SeriesDetailsHeader(
-                        series = series,
-                        showLogo = preferences.appPreferences.interfacePreferences.showLogos,
-                        overviewOnClick = overviewOnClick,
-                        bringIntoViewRequester = bringIntoViewRequester,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .bringIntoViewRequester(bringIntoViewRequester)
-                                .padding(top = HeaderUtils.topPadding, bottom = 16.dp),
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier =
-                            Modifier
-                                .padding(start = HeaderUtils.startPadding)
-                                .focusRequester(focusRequesters[HEADER_ROW])
-                                .focusRestorer(playFocusRequester)
-                                .focusGroup()
-                                .padding(bottom = 16.dp),
-                    ) {
-                        ExpandablePlayButton(
-                            title = R.string.play,
-                            resume = Duration.ZERO,
-                            icon = Icons.Default.PlayArrow,
-                            style = ButtonStyle.Primary,
-                            onClick = {
-                                position = HEADER_ROW
-                                playOnClick.invoke(false)
+                // "Resume S1 E4" / "Play S1 E1": the button names the episode it plays
+                val episodeTag =
+                    nextUp?.let {
+                        listOfNotNull(
+                            it.data.parentIndexNumber?.let { n ->
+                                "S$n"
                             },
-                            modifier =
-                                Modifier
-                                    .focusRequester(playFocusRequester)
-                                    .onFocusChanged {
-                                        if (it.isFocused) {
-                                            scope.launch(ExceptionHandler()) {
-                                                bringIntoViewRequester.bringIntoView()
-                                            }
-                                        }
-                                    },
-                        )
-                        ExpandableFaButton(
-                            title = R.string.shuffle,
-                            iconStringRes = R.string.fa_shuffle,
-                            onClick = {
-                                position = HEADER_ROW
-                                playOnClick.invoke(true)
-                            },
-                            modifier =
-                                Modifier.onFocusChanged {
-                                    if (it.isFocused) {
-                                        scope.launch(ExceptionHandler()) {
-                                            bringIntoViewRequester.bringIntoView()
-                                        }
-                                    }
-                                },
-                        )
-                        ExpandableFaButton(
-                            title = if (played) R.string.mark_unwatched else R.string.mark_watched,
-                            iconStringRes = if (played) R.string.fa_eye else R.string.fa_eye_slash,
-                            active = played,
-                            onClick = watchOnClick,
-                            modifier =
-                                Modifier.onFocusChanged {
-                                    if (it.isFocused) {
-                                        scope.launch(ExceptionHandler()) {
-                                            bringIntoViewRequester.bringIntoView()
-                                        }
-                                    }
-                                },
-                        )
-                        ExpandableFaButton(
-                            title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
-                            iconStringRes = R.string.fa_heart,
-                            onClick = favoriteOnClick,
-                            iconColor = if (favorite) JvColors.Heart else Color.Unspecified,
-                            modifier =
-                                Modifier.onFocusChanged {
-                                    if (it.isFocused) {
-                                        scope.launch(ExceptionHandler()) {
-                                            bringIntoViewRequester.bringIntoView()
-                                        }
-                                    }
-                                },
-                        )
-                        TrailerButton(
-                            trailers = trailers,
-                            trailerOnClick = trailerOnClick,
-                            modifier =
-                                Modifier.onFocusChanged {
-                                    if (it.isFocused) {
-                                        scope.launch(ExceptionHandler()) {
-                                            bringIntoViewRequester.bringIntoView()
-                                        }
-                                    }
-                                },
-                        )
-                        series.data.providerIds?.get("Tmdb")?.toIntOrNull()?.let { tmdbId ->
-                            RateButton(
-                                TmdbMediaType.TV,
-                                tmdbId,
-                                Modifier.onFocusChanged {
-                                    if (it.isFocused) {
-                                        scope.launch(ExceptionHandler()) {
-                                            bringIntoViewRequester.bringIntoView()
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                        if (canDelete) {
-                            DeleteButton(
-                                title = series.title ?: "",
-                                onConfirmDelete = {
-                                    position = HEADER_ROW
-                                    actions.onDeleteItem.invoke(series)
-                                },
-                                modifier =
-                                    Modifier
-                                        .onFocusChanged {
-                                            if (it.isFocused) {
-                                                scope.launch(ExceptionHandler()) {
-                                                    bringIntoViewRequester.bringIntoView()
-                                                }
-                                            }
-                                        },
-                            )
-                        }
+                            it.data.indexNumber?.let { n -> "É$n" },
+                        ).joinToString(" ")
                     }
-                }
-                item {
-                    ItemRow(
-                        title = stringResource(R.string.tv_seasons) + " (${seasons.size})",
-                        items = seasons,
-                        onClickItem = { index, item ->
-                            position = SEASONS_ROW
-                            onClickItem.invoke(index, item)
+                ExpandablePlayButton(
+                    title =
+                        when {
+                            episodeTag.isNullOrBlank() -> {
+                                stringResource(R.string.play)
+                            }
+
+                            (nextUp?.playbackPosition ?: Duration.ZERO) > Duration.ZERO -> {
+                                stringResource(
+                                    R.string.jv_resume_episode,
+                                    episodeTag,
+                                )
+                            }
+
+                            else -> {
+                                stringResource(R.string.jv_play_episode, episodeTag)
+                            }
                         },
-                        onLongClickItem = { index, item ->
+                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(28.dp)) },
+                    style = ButtonStyle.Primary,
+                    onClick = {
+                        position = HEADER_ROW
+                        playOnClick.invoke()
+                    },
+                    modifier =
+                        Modifier
+                            .focusRequester(playFocusRequester)
+                            .onFocusChanged(headerOnFocus)
+                            .testTag("series_play"),
+                )
+                // Shuffle is in the More menu (the series' own menu has it), keeping the button row short
+                if (trailers.isNotEmpty()) {
+                    TrailerButton(
+                        trailers = trailers,
+                        trailerOnClick = trailerOnClick,
+                        modifier = Modifier.onFocusChanged(headerOnFocus),
+                    )
+                }
+                series.data.providerIds?.get("Tmdb")?.toIntOrNull()?.let { tmdbId ->
+                    RateButton(
+                        TmdbMediaType.TV,
+                        tmdbId,
+                        Modifier.onFocusChanged(headerOnFocus),
+                    )
+                }
+                // Watched, favorite, shuffle and delete are in the More menu, like on a movie
+                MoreButton(
+                    onClick = {
+                        onShowContextMenu(
+                            ContextMenu.ForBaseItem(
+                                fromLongClick = false,
+                                item = series,
+                                chosenStreams = null,
+                                showGoTo = false,
+                                showStreamChoices = false,
+                                canDelete = canDelete,
+                                canRemoveContinueWatching = false,
+                                canRemoveNextUp = false,
+                                actions = actions,
+                                asOptionsSheet = true,
+                            ),
+                        )
+                    },
+                    modifier = Modifier.onFocusChanged(headerOnFocus),
+                )
+            }
+            // Where the next episode stopped, under the buttons
+            val runtime = nextUp?.data?.runTimeTicks?.ticks
+            val resumePosition = nextUp?.playbackPosition ?: Duration.ZERO
+            if (runtime != null && resumePosition > Duration.ZERO && runtime > resumePosition) {
+                ResumeMeter(position = resumePosition, runtime = runtime, modifier = Modifier.padding(start = 16.dp, bottom = 16.dp))
+            }
+        }
+        if (seasons.isNotEmpty()) {
+            item {
+                // On the TV the focused season or episode scrolls to a third of the screen (the platform's pivot):
+                // the switcher and the episodes then show together, and the facts under the similar titles
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    SeasonSwitcher(
+                        seasons = seasons,
+                        selectedIndex = selectedSeasonIndex,
+                        onSelect = {
                             position = SEASONS_ROW
-                            onLongClickItem.invoke(index, item)
+                            onSelectSeason(it)
+                        },
+                        onLongClick = { index, season ->
+                            position = SEASONS_ROW
+                            onLongClickItem(index, season)
                         },
                         modifier =
                             Modifier
-                                .fillMaxWidth()
+                                .padding(start = 16.dp)
                                 .focusRequester(focusRequesters[SEASONS_ROW]),
-                        cardContent = @Composable { index, item, mod, onClick, onLongClick ->
-                            SeasonCard(
-                                item = item,
-                                onClick = onClick,
-                                onLongClick = onLongClick,
-                                imageHeight = Cards.height2x3,
-                                imageWidth = Dp.Unspecified,
-                                showImageOverlay = true,
-                                modifier = mod,
-                            )
+                    )
+                    EpisodeRow(
+                        episodes = episodes,
+                        startIndex = episodeIndex,
+                        onFocus = onFocusEpisode,
+                        onClick = { index, episode ->
+                            position = EPISODES_ROW
+                            onClickEpisode(index, episode)
                         },
+                        onLongClick = { index, episode ->
+                            position = EPISODES_ROW
+                            onLongClickEpisode(index, episode)
+                        },
+                        modifier = Modifier.focusRequester(focusRequesters[EPISODES_ROW]),
                     )
                 }
-                if (SHOW_CAST && people.isNotEmpty()) {
-                    item {
-                        PersonRow(
-                            people = people,
-                            onClick = {
-                                position = PEOPLE_ROW
-                                onClickPerson.invoke(it)
-                            },
-                            onLongClick = { index, person ->
-                                position = PEOPLE_ROW
-                                onShowContextMenu.invoke(
-                                    ContextMenu.ForPerson(
-                                        fromLongClick = true,
-                                        person = person,
-                                        actions =
-                                            PersonContextActions(
-                                                navigateTo = actions.navigateTo,
-                                                onClickFavorite = actions.onClickFavorite,
-                                            ),
-                                    ),
-                                )
-                            },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(focusRequesters[PEOPLE_ROW]),
-                        )
-                    }
-                }
-                if (extras.isNotEmpty()) {
-                    item {
-                        ExtrasRow(
-                            extras = extras,
-                            onClickItem = { index, item ->
-                                position = EXTRAS_ROW
-                                onClickExtra.invoke(index, item)
-                            },
-                            onLongClickItem = { _, _ -> },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(focusRequesters[EXTRAS_ROW]),
-                        )
-                    }
-                }
-                if (similar.isNotEmpty()) {
-                    item {
-                        ItemRow(
-                            title = stringResource(R.string.more_like_this),
-                            items = similar,
-                            onClickItem = { index, item ->
-                                position = SIMILAR_ROW
-                                onClickItem.invoke(index, item)
-                            },
-                            onLongClickItem = { index, item ->
-                                position = SIMILAR_ROW
-                                if (!item.isRemote) {
-                                    onShowContextMenu.invoke(
-                                        ContextMenu.ForBaseItem(
-                                            fromLongClick = true,
-                                            item = item,
-                                            chosenStreams = null,
-                                            showGoTo = true,
-                                            showStreamChoices = false,
-                                            canDelete = false,
-                                            canRemoveContinueWatching = false,
-                                            canRemoveNextUp = false,
-                                            actions = actions,
-                                        ),
-                                    )
-                                }
-                            },
-                            cardContent = { index, item, mod, onClick, onLongClick ->
-                                SeasonCard(
+            }
+        }
+        if (similar.isNotEmpty()) {
+            item {
+                ItemRow(
+                    title = stringResource(R.string.more_like_this),
+                    items = similar,
+                    onClickItem = { index, item ->
+                        position = SIMILAR_ROW
+                        onClickItem.invoke(index, item)
+                    },
+                    onLongClickItem = { index, item ->
+                        position = SIMILAR_ROW
+                        if (!item.isRemote) {
+                            onShowContextMenu.invoke(
+                                ContextMenu.ForBaseItem(
+                                    fromLongClick = true,
                                     item = item,
-                                    onClick = onClick,
-                                    onLongClick = onLongClick,
-                                    modifier = mod,
-                                    showImageOverlay = true,
-                                    imageHeight = Cards.height2x3,
-                                    imageWidth = Dp.Unspecified,
-                                )
-                            },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(focusRequesters[SIMILAR_ROW]),
+                                    chosenStreams = null,
+                                    showGoTo = true,
+                                    showStreamChoices = false,
+                                    canDelete = false,
+                                    canRemoveContinueWatching = false,
+                                    canRemoveNextUp = false,
+                                    actions = actions,
+                                ),
+                            )
+                        }
+                    },
+                    cardContent = { index, item, mod, onClick, onLongClick ->
+                        SeasonCard(
+                            item = item,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                            modifier = mod,
+                            showImageOverlay = true,
+                            imageHeight = Cards.height2x3,
+                            imageWidth = Dp.Unspecified,
                         )
-                    }
-                }
+                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequesters[SIMILAR_ROW]),
+                )
+            }
+        }
+        // Rare on a series (making-of, interviews): kept under the similar titles rather than dropped
+        if (extras.isNotEmpty()) {
+            item {
+                ExtrasRow(
+                    extras = extras,
+                    onClickItem = { index, item ->
+                        position = EXTRAS_ROW
+                        onClickExtra.invoke(index, item)
+                    },
+                    onLongClickItem = { _, _ -> },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequesters[EXTRAS_ROW]),
+                )
+            }
+        }
+        if (facts.isNotEmpty()) {
+            item {
+                FactsPanel(
+                    facts = facts,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                )
             }
         }
     }
 }
 
+/** One line of details: the years, the number of seasons, then the rating chips */
 @Composable
 fun SeriesDetailsHeader(
     series: BaseItem,
+    seasonCount: Int,
+    chosenStreams: ChosenStreams?,
+    numberOfVersions: Int,
     showLogo: Boolean,
     overviewOnClick: () -> Unit,
     bringIntoViewRequester: BringIntoViewRequester,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     val dto = series.data
+    val details =
+        remember(series, seasonCount, resources) {
+            series.ui.quickDetails.copy(
+                basic =
+                    buildAnnotatedString {
+                        val parts =
+                            listOfNotNull(
+                                dto.seriesProductionYears?.takeIf { it.isNotBlank() },
+                                seasonCount.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.jv_season_count, it, it) },
+                            )
+                        parts.forEachIndexed { index, part ->
+                            append(part)
+                            if (index != parts.lastIndex) dot()
+                        }
+                    },
+            )
+        }
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier,
@@ -660,21 +679,28 @@ fun SeriesDetailsHeader(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth(.60f),
         ) {
-            QuickDetails(
-                series.ui.quickDetails,
-                null,
-                Modifier.padding(start = HeaderUtils.startPadding),
-            )
-            dto.studios?.let {
-                val studios = remember { series.studioNames }
-                GenreText(
-                    studios,
+            // Same line as a movie's: details and rating chips, then the genres in a softer colour
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(start = HeaderUtils.startPadding, top = 10.dp, bottom = 6.dp),
+            ) {
+                QuickDetails(
+                    details,
+                    null,
                     textStyle = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = HeaderUtils.startPadding),
                 )
-            }
-            dto.genres?.letNotEmpty {
-                GenreText(it, Modifier.padding(start = HeaderUtils.startPadding, bottom = 4.dp))
+                ExternalRatingsFor(series, TmdbMediaType.TV, MaterialTheme.typography.bodyLarge)
+                dto.genres?.letNotEmpty {
+                    Text(
+                        text = it.take(3).joinToString(", "),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = JvColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
             }
             dto.overview?.let { overview ->
                 OverviewText(
@@ -690,6 +716,14 @@ fun SeriesDetailsHeader(
                                 }
                             }
                         },
+                )
+            }
+            // Format chips of the episode the play button names (4K, Dolby Vision, Atmos, languages)
+            if (chosenStreams != null) {
+                VideoStreamDetails(
+                    chosenStreams = chosenStreams,
+                    numberOfVersions = numberOfVersions,
+                    modifier = Modifier.padding(start = HeaderUtils.startPadding, top = 8.dp),
                 )
             }
         }

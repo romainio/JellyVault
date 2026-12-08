@@ -50,7 +50,7 @@ sealed interface TmdbDetailEvent {
         val service: ArrService,
     ) : TmdbDetailEvent
 
-    /** « Actualiser » finished; [scanRequested] is false when Jellyfin did not accept the scan */
+    /** Refresh finished; [scanRequested] is false when Jellyfin did not accept the scan */
     data class Refreshed(
         val scanRequested: Boolean,
     ) : TmdbDetailEvent
@@ -200,7 +200,7 @@ class TmdbDetailViewModel
         }
 
         /**
-         * « Actualiser » on "Disponible bientôt": scan, read the library again, then check the status
+         * Refresh on "Available soon": scan, read the library again, then check the status
          */
         fun refreshNow() {
             if (_state.value.refreshing) return
@@ -222,7 +222,7 @@ class TmdbDetailViewModel
         }
 
         /**
-         * The « vu » eye of an owned title, on the movie or the whole series like the Jellyfin page
+         * The watched eye of an owned title, on the movie or the whole series like the Jellyfin page
          */
         fun toggleWatched() {
             val title = _state.value.playback?.title ?: return
@@ -300,7 +300,7 @@ class TmdbDetailViewModel
         }
 
         /**
-         * Open a saga, studio or network page from the « … » menu
+         * Open a saga, studio or network page from the More menu
          */
         fun browse(target: BrowseTarget) {
             navigationManager.navigateTo(Destination.TmdbBrowse(target))

@@ -19,7 +19,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -74,6 +73,8 @@ class BackdropService
              * Backdrops are drawn full-width on a 1080p screen: 1280 px came out stretched and soft
              */
             const val BACKDROP_FILL_WIDTH = 1920
+
+            const val SETTLE_MILLIS = 180L
         }
 
         /**
@@ -97,14 +98,13 @@ class BackdropService
             itemId: String,
             imageUrl: String?,
         ) = withContext(JvDispatchers.IO) {
-            if (backdropFlow.firstOrNull()?.imageUrl != imageUrl) {
-                _backdropFlow.update {
-                    it.copy(
-                        itemId = itemId,
-                        imageUrl = null,
-                    )
-                }
-                extractColors(itemId, imageUrl)
+            // The latest request wins, even when it asks for the picture already on screen (A, B, back to A)
+            pendingItemId = itemId
+            if (backdropFlow.value.imageUrl != imageUrl) {
+                // Keep the current picture on screen until the next one is ready: no blank flash between titles.
+                // Nothing is emitted before the focus settles: each emission redraws the backdrop and restarts its
+                // image requests, once per D-pad press on the home rows
+                showWhenSettled(itemId, imageUrl)
             }
         }
 
@@ -112,20 +112,26 @@ class BackdropService
          * Remove the backdrop, such as when switching pages
          */
         suspend fun clearBackdrop() {
+            pendingItemId = null
             _backdropFlow.update {
                 BackdropResult.NONE
             }
         }
 
-        private suspend fun extractColors(
+        /** The item whose picture should show once the focus settles; null after a clear */
+        @Volatile
+        private var pendingItemId: String? = null
+
+        private suspend fun showWhenSettled(
             itemId: String,
             imageUrl: String?,
         ) {
-            delay(500)
+            // Short wait so fast D-pad moves don't load every picture on the way
+            delay(SETTLE_MILLIS)
             // Dynamic colors were removed from the backdrop for performance: no color extraction here
             val (primaryColor, secondaryColor, tertiaryColor) = ExtractedColors.DEFAULT
             _backdropFlow.update {
-                if (it.itemId == itemId) {
+                if (pendingItemId == itemId) {
                     BackdropResult(
                         itemId = itemId,
                         imageUrl = imageUrl,

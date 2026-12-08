@@ -50,7 +50,7 @@ class TvProviderSchedulerService
                     if (user != null) {
                         // Schedule a new worker whenever the user changes
                         activity.lifecycleScope.launchIO(ExceptionHandler()) {
-                            Timber.i("Scheduling TvProviderWorker for ${user.user}")
+                            Timber.i("Scheduling TvProviderWorker for ${user.user.id}")
                             workManager
                                 .enqueueUniquePeriodicWork(
                                     uniqueWorkName = TvProviderWorker.WORK_NAME,
@@ -82,7 +82,7 @@ class TvProviderSchedulerService
             if (supportsTvProvider) {
                 activity.lifecycleScope.launchIO(ExceptionHandler()) {
                     serverRepository.current.value?.let { user ->
-                        Timber.i("Scheduling on-time TvProviderWorker for ${user.user}")
+                        Timber.i("Scheduling on-time TvProviderWorker for ${user.user.id}")
                         workManager.enqueue(
                             OneTimeWorkRequestBuilder<TvProviderWorker>()
                                 .setInputData(

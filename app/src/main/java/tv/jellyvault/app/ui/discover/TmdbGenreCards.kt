@@ -19,6 +19,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import tv.jellyvault.app.R
 import tv.jellyvault.app.catalog.CatalogGenre
+import tv.jellyvault.app.catalog.browsableGenres
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import tv.jellyvault.app.ui.cards.GenreCard
 import tv.jellyvault.app.ui.detail.CardGrid
@@ -38,7 +39,7 @@ data class TmdbGenreItem(
 }
 
 /**
- * Genres tab of the Films / Séries pages: every TMDB genre available for [mediaType]
+ * Genres tab of the Movies / Series pages: every TMDB genre available for [mediaType]
  */
 @Composable
 fun TmdbGenreCards(
@@ -61,10 +62,7 @@ fun TmdbGenreCards(
     val context = LocalContext.current
     val genres =
         remember(mediaType) {
-            CatalogGenre.entries
-                .filter { mediaType == TmdbMediaType.MOVIE || it.tvGenreId != null }
-                .let { genres -> if (mediaType == TmdbMediaType.MOVIE) genres else genres.distinctBy { it.tvGenreId to it.keywordIds } }
-                .map { TmdbGenreItem(it, context.getString(it.titleRes)) }
+            browsableGenres(mediaType).map { TmdbGenreItem(it, context.getString(it.titleRes)) }
         }
     LaunchedEffect(mediaType) { imagesViewModel.init(mediaType, genres.map { it.genre }) }
     val images by imagesViewModel.images.collectAsState()

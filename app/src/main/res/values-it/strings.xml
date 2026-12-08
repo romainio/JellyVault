@@ -14,8 +14,6 @@
     <string name="bitrate">Bitrate</string>
     <string name="collection">Collezione</string>
     <string name="collections">Collezioni</string>
-    <string name="add_user">Aggiungi Utente</string>
-    <string name="add_server">Aggiungi Server</string>
     <string name="add_favorite">Preferito</string>
     <string name="active_recordings">Registrazioni attive</string>
     <string name="about">Informazioni</string>
@@ -61,8 +59,6 @@
     <string name="save">Salva</string>
     <string name="search_and_download"><![CDATA[Cerca &amp; Scarica]]></string>
     <string name="search">Cerca</string>
-    <string name="select_server">Seleziona Server</string>
-    <string name="select_user">Seleziona Utente</string>
     <string name="skip">Salta</string>
     <string name="subtitle">Sottotitolo</string>
     <string name="subtitles">Sottotitoli</string>
@@ -492,7 +488,6 @@
     <string name="volume_medium">Medio</string>
     <string name="volume_high">Alto</string>
     <string name="volume_full">Massimo</string>
-    <string name="purple">Viola</string>
     <string name="orange">Arancione</string>
     <string name="bold_blue">Blu intenso</string>
     <string name="black">Nero</string>

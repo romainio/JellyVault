@@ -10,9 +10,11 @@ import org.jellyfin.sdk.model.api.DeviceProfile
 import tv.jellyvault.app.preferences.AppPreferences
 import tv.jellyvault.app.preferences.AssPlaybackMode
 import tv.jellyvault.app.preferences.ExperimentalPreferences
+import tv.jellyvault.app.preferences.MediaExtensionStatus
 import tv.jellyvault.app.preferences.PlaybackOverrides
 import tv.jellyvault.app.preferences.enabled
 import tv.jellyvault.app.util.JvDispatchers
+import tv.jellyvault.app.util.audio.FfmpegAudioSupport
 import tv.jellyvault.app.util.profile.MediaCodecCapabilitiesTest
 import tv.jellyvault.app.util.profile.createDeviceProfile
 import javax.inject.Inject
@@ -65,6 +67,13 @@ class DeviceProfileService
                                 decodeAv1 = prefs.overrides.decodeAv1,
                                 preferAc3ForSurround = appPrefs.experimentalPreferences.enabled { preferAc3Surround },
                                 jellyfinTenEleven = newConfig.jellyfinTenEleven,
+                                canDecodeAudio = { mime ->
+                                    mediaCodecCapabilitiesTest.supportsAudioDecoder(mime) ||
+                                        (
+                                            newConfig.overrides.mediaExtensionsEnabled != MediaExtensionStatus.MES_DISABLED &&
+                                                FfmpegAudioSupport.canDecode(mime)
+                                        )
+                                },
                             )
                     }
                     this@DeviceProfileService.deviceProfile!!

@@ -2,8 +2,6 @@
 <resources>
     <string name="about">Névjegy</string>
     <string name="add_favorite">Hozzáadás kedvencekhez</string>
-    <string name="add_server">Szerver hozzáadása</string>
-    <string name="add_user">Felhasználó hozzáadása</string>
     <string name="audio">Hang</string>
     <string name="birthplace">Születési hely</string>
     <string name="bitrate">Bitráta</string>
@@ -98,8 +96,6 @@
     <string name="search_and_download">Keresés &amp; Letöltés</string>
     <string name="search">Keresés</string>
     <string name="searching">Keresés…</string>
-    <string name="select_server">Szerver kiválasztása</string>
-    <string name="select_user">Felhasználó kiválasztása</string>
     <string name="show_debug_info">Hibakeresési infó megjelenítése</string>
     <string name="show_next_up_when">Következő mutatása</string>
     <string name="show">Megmutat</string>

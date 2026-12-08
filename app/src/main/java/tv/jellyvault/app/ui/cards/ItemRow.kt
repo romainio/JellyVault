@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -44,6 +45,12 @@ fun <T> ItemRow(
     horizontalPadding: Dp = 16.dp,
     showViewMore: Boolean = false,
     viewMoreCardContent: @Composable (Modifier) -> Unit = {},
+    /**
+     * How far the row may run past its own bounds, to the screen edges: the page's side margins. The cards keep their
+     * place, but they slide out at the screen edge and the focused card's halo is not cut at the page margin.
+     */
+    bleedStart: Dp = 0.dp,
+    bleedEnd: Dp = 0.dp,
 ) {
     val state = rememberLazyListState()
     val firstFocus = remember { FocusRequester() }
@@ -67,10 +74,19 @@ fun <T> ItemRow(
         LazyRow(
             state = state,
             horizontalArrangement = Arrangement.spacedBy(horizontalPadding),
-            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp),
+            contentPadding =
+                PaddingValues(
+                    start = bleedStart + horizontalPadding,
+                    // A row running to the screen edge stops its last card at the safe margin, so the focused
+                    // last card keeps its whole halo on screen
+                    end = if (bleedEnd > 0.dp) maxOf(bleedEnd + horizontalPadding, RowEdgeSafe) else horizontalPadding,
+                    top = 8.dp + GlowRoomTop,
+                    bottom = 8.dp + GlowRoomBottom,
+                ),
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .glowRoom(bleedStart, bleedEnd)
                     .focusGroup()
                     .focusRestorer(firstFocus)
                     .focusRequester(focusRequester),
@@ -125,6 +141,38 @@ fun <T> ItemRow(
         }
     }
 }
+
+/**
+ * A lazy row clips its content to its bounds (plus a little above and below): the focused card's halo was cut under the
+ * card and at the page margins. The row is measured bigger (the halo's room above and below, the page margins on the
+ * sides) but takes its usual place: the room overlaps its neighbours, which draw over the halo's faint end.
+ */
+private fun Modifier.glowRoom(
+    bleedStart: Dp,
+    bleedEnd: Dp,
+): Modifier =
+    layout { measurable, constraints ->
+        val start = if (constraints.hasBoundedWidth) bleedStart.roundToPx() else 0
+        val end = if (constraints.hasBoundedWidth) bleedEnd.roundToPx() else 0
+        val top = GlowRoomTop.roundToPx()
+        val bottom = GlowRoomBottom.roundToPx()
+        val width = constraints.maxWidth + start + end
+        val placeable =
+            measurable.measure(
+                if (constraints.hasBoundedWidth) constraints.copy(minWidth = width, maxWidth = width) else constraints,
+            )
+        val height = (placeable.height - top - bottom).coerceAtLeast(0)
+        layout(placeable.width - start - end, height) {
+            placeable.placeRelative(-start, -top)
+        }
+    }
+
+/** Extra room for the focused card's halo, above and below the cards (the halo hangs lower than it rises) */
+private val GlowRoomTop = 16.dp
+private val GlowRoomBottom = 32.dp
+
+/** The last card stops this far from the screen's right edge (the TV safe area) */
+private val RowEdgeSafe = 60.dp
 
 @Composable
 @NonRestartableComposable

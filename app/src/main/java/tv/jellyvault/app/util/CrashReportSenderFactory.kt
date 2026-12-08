@@ -75,7 +75,7 @@ class CrashReportSender : ReportSender {
 
                                 """.trimIndent() + jsonStr,
                             ).content.fileName
-                    Timber.i("Sent report to $serverUrl, filename=$filename")
+                    Timber.i("Sent crash report to the server, filename=$filename")
                 }
             } catch (ex: Exception) {
                 throw ReportSenderException("Exception while sending crash report", ex)

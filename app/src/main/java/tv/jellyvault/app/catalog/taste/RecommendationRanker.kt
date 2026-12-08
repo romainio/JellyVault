@@ -2,8 +2,12 @@ package tv.jellyvault.app.catalog.taste
 
 import tv.jellyvault.app.catalog.key
 import tv.jellyvault.app.catalog.library.TmdbKey
+import tv.jellyvault.app.catalog.tmdb.TmdbDiscoverQuery
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
+import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import tv.jellyvault.app.catalog.tmdb.TmdbNamed
+import tv.jellyvault.app.catalog.tmdb.TmdbSeedProfile
+import tv.jellyvault.app.catalog.tmdb.TmdbSort
 import tv.jellyvault.app.catalog.tmdb.isMainstream
 
 /**
@@ -90,26 +94,109 @@ fun rankForYou(
 }
 
 /**
- * "Parce que tu as regardé X": one row per heaviest seed, never showing a title twice. A seed with fewer than
- * [minItems] new titles gets no row.
+ * Where a candidate of a "because you watched X" row comes from. A title found by several sources adds them up, which
+ * lifts it within its tier, but the weights keep the tiers apart: a title TMDB recommends after X always comes before
+ * one that is only similar to it (even if the search found it too), which comes before one only the search found.
  */
-fun becauseRows(
-    results: List<SeedRecommendations>,
+enum class BecauseSource(
+    val weight: Double,
+) {
+    /** /recommendations, pages 1 and 2 as one list: what people who liked X also liked */
+    RECOMMENDED(1.0),
+
+    /** /similar: same genres and keywords */
+    SIMILAR(0.3),
+
+    /** /discover on X's own genres and keywords, most voted first */
+    DISCOVER(0.12),
+}
+
+/**
+ * One "because you watched [seed]" row from its [sources], best first: at most [limit] titles, none of [exclude],
+ * the seed or low-rated and obscure titles
+ */
+fun mergeBecauseCandidates(
+    seed: TasteSeed,
+    sources: List<Pair<BecauseSource, List<TmdbItem>>>,
     exclude: Set<TmdbKey>,
-    maxRows: Int,
-    minItems: Int,
-    perRow: Int,
-): List<BecauseRow> {
-    val used = HashSet<TmdbKey>()
-    val rows = mutableListOf<BecauseRow>()
-    for ((seed, recommended) in results.sortedByDescending { it.seed.weight }) {
-        if (rows.size >= maxRows) break
-        val fresh = recommended.filter { it.key !in exclude && it.key !in used && it.key != seed.key && it.isGoodEnough() }.take(perRow)
-        if (fresh.size < minItems) continue
-        used += fresh.map { it.key }
-        rows += BecauseRow(seed, fresh)
+    limit: Int,
+): List<TmdbItem> {
+    val scores = LinkedHashMap<TmdbKey, Double>()
+    val items = HashMap<TmdbKey, TmdbItem>()
+    sources.forEach { (source, list) ->
+        val size = list.size.coerceAtLeast(1)
+        list.forEachIndexed { position, item ->
+            val key = item.key
+            if (key in exclude || key == seed.key || !item.isGoodEnough()) return@forEachIndexed
+            items.putIfAbsent(key, item)
+            scores[key] = (scores[key] ?: 0.0) + source.weight * (1.0 - POSITION_DECAY * position / size)
+        }
     }
-    return rows
+    // Stable sort: ties keep the order in which they were first seen
+    return scores.entries
+        .sortedByDescending { it.value }
+        .take(limit)
+        .map { items.getValue(it.key) }
+}
+
+/**
+ * Whether two "because you watched" rows would be about the same thing: two films of one saga, or of one director
+ * (one creator for series). Unknown profiles never clash.
+ */
+fun sameSagaOrMaker(
+    a: TmdbSeedProfile?,
+    b: TmdbSeedProfile?,
+): Boolean {
+    if (a == null || b == null) return false
+    if (a.collectionId != null && a.collectionId == b.collectionId) return true
+    return a.makerIds.any { it in b.makerIds }
+}
+
+private const val ANIMATION_GENRE = 16
+
+/** Series genres that are no fiction: never suggested after a drama unless the seed is one of them */
+private val TV_NON_FICTION_GENRES = listOf(10763, 10764, 10767)
+
+/**
+ * TMDB keywords that say nothing about a title's story: after-credits scenes, "sequel", "based on novel or book",
+ * "woman director", "remake", "independent film"
+ */
+private val GENERIC_KEYWORDS = setOf(179430, 179431, 9663, 818, 187056, 9714, 10183)
+
+private const val DISCOVER_MAX_KEYWORDS = 8
+private const val DISCOVER_MIN_VOTES = 300
+
+/**
+ * Searches for titles like a seed, for a "because you watched" row still short after TMDB's own lists: first its main
+ * genre with any of its telling keywords, then its two main genres together; most voted first, well rated only. The
+ * user's catalog limits (oldest year, popularity) apply in [tv.jellyvault.app.catalog.tmdb.TmdbClient.discover].
+ */
+fun becauseDiscoverQueries(
+    mediaType: TmdbMediaType,
+    profile: TmdbSeedProfile,
+): List<TmdbDiscoverQuery> {
+    val genres = profile.genreIds.take(2)
+    if (genres.isEmpty()) return emptyList()
+    val without =
+        buildList {
+            // No cartoon after a war film, no talk show after a thriller
+            if (ANIMATION_GENRE !in profile.genreIds) add(ANIMATION_GENRE)
+            if (mediaType == TmdbMediaType.TV) addAll(TV_NON_FICTION_GENRES.filter { it !in profile.genreIds })
+        }
+    val base =
+        TmdbDiscoverQuery(
+            mediaType,
+            genreId = genres.first(),
+            sort = TmdbSort.VOTES,
+            minVotes = DISCOVER_MIN_VOTES,
+            minRating = MIN_RATING,
+            withoutGenreIds = without,
+        )
+    val keywords = profile.keywordIds.filter { it !in GENERIC_KEYWORDS }.take(DISCOVER_MAX_KEYWORDS)
+    return listOfNotNull(
+        base.copy(keywordIds = keywords).takeIf { keywords.isNotEmpty() },
+        base.copy(andGenreIds = genres.drop(1)),
+    )
 }
 
 /**

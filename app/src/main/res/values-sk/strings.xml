@@ -3,8 +3,6 @@
     <string name="about">O aplikácii</string>
     <string name="active_recordings">Aktívne nahrávky</string>
     <string name="add_favorite">Obľúbené</string>
-    <string name="add_server">Pridať server</string>
-    <string name="add_user">Pridať používateľa</string>
     <string name="audio">Zvuk</string>
     <string name="birthplace">Miesto narodenia</string>
     <string name="bitrate">Bitrate</string>
@@ -98,8 +96,6 @@
     <string name="search_and_download"><![CDATA[Vyhľadávať a stiahnuť]]></string>
     <string name="search">Hľadať</string>
     <string name="searching">Vyhľadávanie…</string>
-    <string name="select_server">Vybrať server</string>
-    <string name="select_user">Vybrať používateľa</string>
     <string name="show_debug_info">Zobraziť informácie o debugu</string>
     <string name="compose_error_message_title">Došlo k chybe! Stlačte tlačidlo, aby ste odoslali logy na svoj server.</string>
     <string name="ends_at">Končí o %1$s</string>
@@ -543,7 +539,6 @@
     <string name="volume_medium">Stredná</string>
     <string name="volume_high">Vysoká</string>
     <string name="volume_full">Plná</string>
-    <string name="purple">Fialová</string>
     <string name="orange">Oranžová</string>
     <string name="bold_blue">Výrazná modrá</string>
     <string name="black">Čierna</string>

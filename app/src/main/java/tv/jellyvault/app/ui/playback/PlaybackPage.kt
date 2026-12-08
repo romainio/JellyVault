@@ -169,6 +169,7 @@ fun PlaybackPageContent(
     val density = LocalDensity.current
     LaunchedEffect(density) { viewModel.updateDensity(density) }
     val userDto by viewModel.currentUserDto.collectAsState()
+    val stereoSound by viewModel.stereoSound.collectAsState()
 
     var showDebugInfo by remember { mutableStateOf(prefs.showDebugInfo) }
 
@@ -297,6 +298,10 @@ fun PlaybackPageContent(
 
             is PlaybackAction.ToggleAudio -> {
                 viewModel.changeAudioStream(it.index)
+            }
+
+            PlaybackAction.ToggleStereoSound -> {
+                viewModel.toggleStereoSound()
             }
 
             is PlaybackAction.ToggleCaptions -> {
@@ -751,6 +756,8 @@ fun PlaybackPageContent(
                     // TODO Passing through audio prevents changing playback speed
                     // ExoPlayer cannot apply a playback speed while audio is passed through to the receiver
                     playbackSpeedEnabled = playerBackend == PlayerBackend.MPV || state.currentPlayback?.audioDecoder != null,
+                    // The down-mix lives in ExoPlayer's audio sink, so only offer it there
+                    stereoSound = if (playerBackend == PlayerBackend.EXO_PLAYER) stereoSound else null,
                 ),
             onDismissRequest = {
                 playbackDialog =

@@ -9,7 +9,7 @@ defaults:
 
 env:
   BUILD_DIRS_ARTIFACT: build-dirs
-  # Private repositories get 7 GB runners: one 5 GB Gradle JVM that also compiles Kotlin (no separate Kotlin daemon)
+  # One 5 GB Gradle JVM that also compiles Kotlin (no separate Kotlin daemon), so the build fits any hosted runner
   GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1024m'"
   KOTLIN_IN_PROCESS: "-Pkotlin.compiler.execution.strategy=in-process"
 

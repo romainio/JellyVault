@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="add_server">Dodaj serwer</string>
-    <string name="add_user">Dodaj użytkownika</string>
     <string name="audio">Dźwięk</string>
     <string name="birthplace">Miejsce urodzenia</string>
     <string name="bitrate">Bitrate</string>
@@ -99,8 +97,6 @@
     <string name="name">Nazwa</string>
     <string name="remove_favorite">Usuń z ulubionych</string>
     <string name="restart">Uruchom ponownie</string>
-    <string name="select_server">Wybierz serwer</string>
-    <string name="select_user">Wybierz użytkownika</string>
     <string name="show_debug_info">Pokaż infomacje o debugowaniu</string>
     <string name="username_or_password">Użyj nazwy użytkownika/hasła</string>
     <string name="login">Login</string>
@@ -394,7 +390,6 @@
     <string name="volume_medium">Średnia</string>
     <string name="volume_high">Wysoka</string>
     <string name="volume_full">Najwyższa</string>
-    <string name="purple">Fioletowy</string>
     <string name="orange">Pomarańczowy</string>
     <string name="bold_blue">Odważny niebieski</string>
     <string name="black">Czarny</string>

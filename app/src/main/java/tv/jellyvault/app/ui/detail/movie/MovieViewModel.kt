@@ -47,7 +47,6 @@ import tv.jellyvault.app.services.deleteItem
 import tv.jellyvault.app.ui.ItemRowFields
 import tv.jellyvault.app.ui.launchDefault
 import tv.jellyvault.app.ui.launchIO
-import tv.jellyvault.app.ui.letNotEmpty
 import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.showToast
 import tv.jellyvault.app.util.DataLoadingState
@@ -131,13 +130,9 @@ class MovieViewModel
                 }
                 backdropService.submit(movie)
                 viewModelScope.launchIO {
-                    trailerService.getLocalTrailers(movie).letNotEmpty { localTrailers ->
-                        _state.update {
-                            it.copy(
-                                trailers = localTrailers + remoteTrailers,
-                            )
-                        }
-                    }
+                    // Local trailers first; a movie Jellyfin has none for gets TMDB's. The button appears when found
+                    val trailers = trailerService.getTrailersWithFallback(movie, remoteTrailers)
+                    if (trailers != remoteTrailers) _state.update { it.copy(trailers = trailers) }
                 }
                 viewModelScope.launchIO {
                     val people = peopleFavorites.getPeopleFor(movie)

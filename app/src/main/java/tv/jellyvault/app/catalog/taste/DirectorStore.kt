@@ -15,7 +15,7 @@ private data class StoredDirector(
 )
 
 /**
- * The director of each movie the user liked, kept on disk: a film's director never changes, so "Vos réalisateurs"
+ * The director of each movie the user liked, kept on disk: a film's director never changes, so "Your directors"
  * only asks TMDB about films rated since the last time instead of every liked film at each start
  */
 class DirectorStore(

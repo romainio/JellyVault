@@ -36,12 +36,14 @@ fun CircularProgress(modifier: Modifier = Modifier) {
 }
 
 /**
- * Fill the space with a loading indicator and take focus
+ * Fill the space with a loading indicator (a spinner or the page's skeleton) and take focus
  */
 @Composable
 fun LoadingPage(
     modifier: Modifier = Modifier,
     focusEnabled: Boolean = true,
+    /** The page-shaped placeholder to show instead of the spinner */
+    skeleton: LoadingSkeleton = LoadingSkeleton.NONE,
 ) {
     val focusRequester = remember { FocusRequester() }
     if (focusEnabled) {
@@ -55,13 +57,17 @@ fun LoadingPage(
                 .focusRequester(focusRequester)
                 .focusable(focusEnabled),
     ) {
-        CircularProgressIndicator(
-            color = MaterialTheme.colorScheme.border,
-            modifier =
-                Modifier
-                    .align(Alignment.Center)
-                    .size(48.dp),
-        )
+        if (skeleton != LoadingSkeleton.NONE) {
+            LoadingSkeletonContent(skeleton)
+        } else {
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.border,
+                modifier =
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(48.dp),
+            )
+        }
     }
 }
 

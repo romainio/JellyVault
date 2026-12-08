@@ -3,8 +3,6 @@
     <string name="about">Hakkında</string>
     <string name="active_recordings">Etkin kayıtlar</string>
     <string name="add_favorite">Favori</string>
-    <string name="add_server">Sunucu Ekle</string>
-    <string name="add_user">Kullanıcı Ekle</string>
     <string name="audio">Ses</string>
     <string name="birthplace">Doğum yeri</string>
     <string name="bitrate">Bit hızı</string>
@@ -127,8 +125,6 @@
     <string name="voice_error_start_failed">Ses tanıma başlatılamadı</string>
     <string name="voice_error_timeout">Ses tanıma zaman aşımına uğradı</string>
     <string name="retry">Yeniden deneyin</string>
-    <string name="select_server">Sunucu Seç</string>
-    <string name="select_user">Kullanıcı Seç</string>
     <string name="show_debug_info">Hata ayıklama bilgisini göster</string>
     <string name="show_next_up_when">Sıradakini göster</string>
     <string name="show">Göster</string>
@@ -483,7 +479,6 @@
     <string name="volume_medium">Orta</string>
     <string name="volume_high">Yüksek</string>
     <string name="volume_full">Tam</string>
-    <string name="purple">Mor</string>
     <string name="orange">Turuncu</string>
     <string name="bold_blue">Koyu Mavi</string>
     <string name="black">Siyah</string>

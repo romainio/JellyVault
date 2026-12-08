@@ -5,8 +5,10 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import androidx.datastore.core.DataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +57,10 @@ class ServerRepository
         val current: StateFlow<CurrentUser?> = _current
 
         private var _currentUserDto = MutableStateFlow<UserDto?>(null)
+
+        /** When the user was last read from the server */
+        @Volatile
+        private var userDtoAt = 0L
         val currentUserDto: UserDto? get() = _currentUserDto.value
         val currentUserDtoFlow: StateFlow<UserDto?> get() = _currentUserDto
 
@@ -105,15 +111,21 @@ class ServerRepository
                 }
                 Timber.v("Changing user to ${user.name} on ${server.url}")
                 apiClient.update(baseUrl = server.url, accessToken = user.accessToken)
-                val userDto by apiClient.userApi.getCurrentUser()
-                val updatedServer =
-                    try {
-                        val sysInfo by apiClient.systemApi.getPublicSystemInfo()
-                        server.copy(name = sysInfo.serverName, version = sysInfo.version)
-                    } catch (ex: Exception) {
-                        Timber.w(ex, "Exception fetching public system info")
-                        server
+                // Both requests at once: at launch they are on the way to the home
+                val serverInfo =
+                    async {
+                        try {
+                            val sysInfo by apiClient.systemApi.getPublicSystemInfo()
+                            server.copy(name = sysInfo.serverName, version = sysInfo.version)
+                        } catch (ex: CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            Timber.w(ex, "Exception fetching public system info")
+                            server
+                        }
                     }
+                val userDto by apiClient.userApi.getCurrentUser()
+                val updatedServer = serverInfo.await()
                 var updatedUser =
                     user.copy(
                         id = userDto.id,
@@ -134,6 +146,7 @@ class ServerRepository
                     _current.value = currentUser
                     _currentUserDto.value = userDto
                 }
+                userDtoAt = System.currentTimeMillis()
                 getServerSharedPreferences(context).edit(true) {
                     putString(SERVER_URL_KEY, updatedServer.url)
                     putString(ACCESS_TOKEN_KEY, updatedUser.accessToken)
@@ -322,8 +335,11 @@ class ServerRepository
         /**
          * Update [currentUserDto] by querying the server
          */
-        suspend fun updateUserDto() {
+        suspend fun updateUserDto(maxAgeMs: Long = 0L) {
+            // Just restored at launch: the user was read a moment ago
+            if (maxAgeMs > 0 && System.currentTimeMillis() - userDtoAt < maxAgeMs) return
             val userDto by apiClient.userApi.getCurrentUser()
+            userDtoAt = System.currentTimeMillis()
             _currentUserDto.update {
                 if (it?.id == userDto.id && currentUser?.id == userDto.id) userDto else it
             }

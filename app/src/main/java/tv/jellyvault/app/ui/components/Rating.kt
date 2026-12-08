@@ -72,7 +72,7 @@ enum class StarRatingPrecision {
     }
 }
 
-val FilledStarColor = Color(0xFFFFC700)
+val FilledStarColor = Color(0xFF6BCBF7)
 val EmptyStarColor = Color(0xFF5D4A0A)
 
 val ratingBarHeight: Dp = 32.dp

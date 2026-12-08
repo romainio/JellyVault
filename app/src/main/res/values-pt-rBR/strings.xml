@@ -3,8 +3,6 @@
     <string name="about">Sobre</string>
     <string name="active_recordings">Gravações ativas</string>
     <string name="add_favorite">Favoritar</string>
-    <string name="add_server">Adicionar Servidor</string>
-    <string name="add_user">Adicionar Usuário</string>
     <string name="audio">Áudio</string>
     <string name="birthplace">Local de nascimento</string>
     <string name="bitrate">Taxa de bits</string>
@@ -127,8 +125,6 @@
     <string name="voice_error_start_failed">Falha no início do reconhecimento</string>
     <string name="voice_error_timeout">Tempo limite do reconhecimento de voz esgotado</string>
     <string name="retry">Tentar novamente</string>
-    <string name="select_server">Selecionar Servidor</string>
-    <string name="select_user">Selecionar Usuário</string>
     <string name="show_debug_info">Mostrar informações de depuração</string>
     <string name="show_next_up_when">Mostrar próximo</string>
     <string name="show">Mostrar</string>
@@ -501,7 +497,6 @@
     <string name="volume_medium">Médio</string>
     <string name="volume_high">Alto</string>
     <string name="volume_full">Máximo</string>
-    <string name="purple">Roxo</string>
     <string name="orange">Laranja</string>
     <string name="bold_blue">Azul intenso</string>
     <string name="black">Preto</string>

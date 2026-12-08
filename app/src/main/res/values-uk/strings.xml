@@ -3,8 +3,6 @@
     <string name="about">Про застосунок</string>
     <string name="active_recordings">Активні Записи</string>
     <string name="add_favorite">Улюблене</string>
-    <string name="add_server">Додати сервер</string>
-    <string name="add_user">Додати користувача</string>
     <string name="audio">Аудіо</string>
     <string name="birthplace">Місце народження</string>
     <string name="bitrate">Бітрейт</string>
@@ -131,8 +129,6 @@
     <string name="voice_error_start_failed">Не вдалося запустити розпізнавання голосу</string>
     <string name="voice_error_timeout">Час очікування розпізнавання голосу закінчився</string>
     <string name="retry">Повторити спробу</string>
-    <string name="select_server">Обрати сервер</string>
-    <string name="select_user">Обрати користувача</string>
     <string name="show_debug_info">Показати додаткову інформацію</string>
     <string name="show_next_up_when">Показати наступне</string>
     <string name="show">Показати</string>
@@ -569,7 +565,6 @@
     <string name="volume_medium">Середня</string>
     <string name="volume_high">Висока</string>
     <string name="volume_full">Максимальна</string>
-    <string name="purple">Пурпуровий</string>
     <string name="orange">Помаранчевий</string>
     <string name="bold_blue">Яскраво-синій</string>
     <string name="black">Чорний</string>

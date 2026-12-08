@@ -6,8 +6,11 @@ import org.junit.Test
 import tv.jellyvault.app.catalog.account.SavedRating
 import tv.jellyvault.app.catalog.key
 import tv.jellyvault.app.catalog.library.TmdbKey
+import tv.jellyvault.app.catalog.shelves.ShelfPeriod
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 class RatingsTasteTest {
     private val movie = TmdbMediaType.MOVIE
@@ -109,5 +112,56 @@ class RatingsTasteTest {
     fun liked_titles_feed_the_genre_affinity() {
         val history = jellyfin.withRatings(listOf(rated(10, 9.0)), movie)
         assertEquals(listOf(10), history.liked.map { it.key.tmdbId })
+    }
+
+    @Test
+    fun equal_ratings_weigh_the_same_whatever_their_order() {
+        // After a bulk IMDb import the order of the ratings is the import order: it must not matter
+        val history = TasteHistory(emptyList(), emptySet()).withRatings((10..14).map { rated(it, 9.0) }, movie)
+        assertEquals(
+            1,
+            history.seeds
+                .map { it.weight }
+                .distinct()
+                .size,
+        )
+    }
+
+    private fun firstRowSeedOn(
+        date: LocalDate,
+        ratings: List<SavedRating>,
+    ) = jellyfin
+        .withRatings(ratings, movie, rotation = ShelfPeriod.of(date).seed)
+        .rowSeeds
+        .first()
+        .key.tmdbId
+
+    @Test
+    fun the_best_rated_titles_take_turns_twice_a_week() {
+        val ratings = (10..29).map { rated(it, 10.0) } + (30..39).map { rated(it, 9.0) }
+        val monday = LocalDate.of(2026, 12, 7)
+        // Stable from Monday to Wednesday
+        assertEquals(firstRowSeedOn(monday, ratings), firstRowSeedOn(monday.plusDays(2), ratings))
+        // A 10 always leads, but not the same one every period
+        val firsts = (0L until 8L).map { firstRowSeedOn(monday.plusDays(it * 3 + it / 2), ratings) }
+        assertTrue(firsts.all { it in 10..29 })
+        assertTrue(firsts.toSet().size > 1)
+    }
+
+    @Test
+    fun rows_follow_recent_plays_then_ratings_by_score_then_older_plays() {
+        val now = LocalDateTime.of(2026, 12, 7, 20, 0)
+        val played =
+            buildTasteHistory(
+                listOf(
+                    PlayedTitle(TmdbKey(movie, 1), "Yesterday", now.minusDays(1)),
+                    PlayedTitle(TmdbKey(movie, 2), "Last year", now.minusDays(300)),
+                ),
+                favorites = emptySet(),
+                maxSeeds = 16,
+                recentSince = now.minusDays(14),
+            )
+        val history = played.withRatings(listOf(rated(10, 8.0), rated(11, 10.0), rated(12, 9.0)), movie)
+        assertEquals(listOf(1, 11, 12, 10, 2), history.rowSeeds.map { it.key.tmdbId })
     }
 }

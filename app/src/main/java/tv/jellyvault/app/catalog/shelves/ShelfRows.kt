@@ -14,7 +14,7 @@ import java.io.IOException
 private const val SHELF_ROW_ID_BASE = 10_000
 
 /**
- * Replace each "Styles variés" row by one row per planned style (unknown ids are skipped)
+ * Replace each "Varied styles" row by one row per planned style (unknown ids are skipped)
  */
 fun expandShelfRows(
     rows: List<HomeRowConfigDisplay>,
@@ -58,7 +58,7 @@ private fun isLastDefaultTop(rows: List<HomeRowConfig>): Boolean {
 }
 
 /**
- * The old default's genre rows become one "Styles variés" row, at the first one's place; a home without them
+ * The old default's genre rows become one "Varied styles" row, at the first one's place; a home without them
  * gets no styles (the user removed them).
  * The last default home also gets the new top order, with continue watching third. Other orders are kept.
  */

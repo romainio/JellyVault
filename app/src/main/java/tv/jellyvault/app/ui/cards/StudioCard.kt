@@ -14,16 +14,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -34,8 +33,9 @@ import tv.jellyvault.app.ui.PreviewTvSpec
 import tv.jellyvault.app.ui.components.Studio
 import tv.jellyvault.app.ui.setup.rememberIdColor
 import tv.jellyvault.app.ui.theme.JellyVaultTheme
-import tv.jellyvault.app.ui.theme.jv.JvCardDefaults
+import tv.jellyvault.app.ui.theme.jv.JvCard
 import tv.jellyvault.app.ui.theme.jv.JvShapes
+import tv.jellyvault.app.ui.theme.jv.shimmer
 import java.util.UUID
 
 @Composable
@@ -67,27 +67,25 @@ fun StudioCard(
 ) {
     val background = rememberIdColor(studioId).copy(alpha = .4f)
     var error by remember { mutableStateOf(false) }
-    Card(
+    // Same look as a TV Material Card, without recomposing on each frame of its focus animation
+    JvCard(
         modifier = modifier,
         onClick = onClick,
         onLongClick = onLongClick,
         interactionSource = interactionSource,
-        scale = JvCardDefaults.scale(),
-        border = JvCardDefaults.border(JvShapes.Landscape),
-        glow = JvCardDefaults.glow(),
-        shape = JvCardDefaults.shape(JvShapes.Landscape),
-        colors =
-            CardDefaults.colors(
-                containerColor = Color.Transparent,
-            ),
+        shape = JvShapes.Landscape,
+        containerColor = Color.Transparent,
     ) {
+        var imageLoaded by remember(imageUrl) { mutableStateOf(false) }
         Box(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
                     .aspectRatio(AspectRatios.WIDE)
                     .fillMaxSize()
-                    .clip(JvShapes.Landscape),
+                    .clip(JvShapes.Landscape)
+                    // The shimmer shows while the picture is on its way
+                    .shimmer(active = imageUrl != null && !error && !imageLoaded),
         ) {
             if (imageUrl != null && !error) {
                 AsyncImage(
@@ -99,13 +97,17 @@ fun StudioCard(
                             .build(),
                     contentScale = ContentScale.FillBounds,
                     contentDescription = null,
+                    onSuccess = { imageLoaded = true },
                     onError = {
                         error = true
                     },
                     modifier =
                         Modifier
-                            .alpha(.75f)
-                            .aspectRatio(AspectRatios.WIDE)
+                            // One picture: its transparency applies directly, without an offscreen buffer on every frame
+                            .graphicsLayer {
+                                alpha = .75f
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
+                            }.aspectRatio(AspectRatios.WIDE)
                             .fillMaxSize(),
                 )
             } else {

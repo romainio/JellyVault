@@ -2,6 +2,7 @@ package tv.jellyvault.app.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,9 @@ import tv.jellyvault.app.ui.playback.audioStreamCount
 import tv.jellyvault.app.ui.playback.embeddedSubtitleCount
 import tv.jellyvault.app.ui.playback.externalSubtitlesCount
 import tv.jellyvault.app.ui.theme.JellyVaultTheme
+import tv.jellyvault.app.ui.theme.jv.Figtree
+import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvShapes
 import tv.jellyvault.app.ui.util.StreamFormatting.concatWithSpace
 import tv.jellyvault.app.ui.util.StreamFormatting.formatAudioCodec
 import tv.jellyvault.app.ui.util.StreamFormatting.formatSubtitleCodec
@@ -176,15 +180,14 @@ fun StreamLabel(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         modifier =
             modifier
-                .background(
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = .5f),
-//                    MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(4.dp),
-                ).padding(vertical = 4.dp, horizontal = 6.dp),
+                .background(JvColors.Chip, shape = JvShapes.Chip)
+                .border(1.dp, JvColors.Glass, JvShapes.Chip)
+                .padding(vertical = 3.dp, horizontal = 7.dp),
     ) {
         ProvideTextStyle(
             TextStyle(
-                color = MaterialTheme.colorScheme.onSurface,
+                color = JvColors.Text,
+                fontFamily = Figtree,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             ),

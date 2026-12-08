@@ -11,7 +11,9 @@ import org.junit.Assert
 import org.junit.Test
 import tv.jellyvault.app.catalog.CatalogGenre
 import tv.jellyvault.app.catalog.CatalogMediaType
+import tv.jellyvault.app.catalog.mdblist.MdbListRow
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.trakt.TraktListKind
 import tv.jellyvault.app.data.model.HomeRowConfig
 import tv.jellyvault.app.data.model.HomeRowViewOptions
 import tv.jellyvault.app.preferences.PrefContentScale
@@ -88,6 +90,8 @@ class TestHomeRowSamples {
                 HomeRowConfig.TmdbDirectors(),
                 HomeRowConfig.TmdbWatchlist(),
                 HomeRowConfig.TmdbShelf("fr_films"),
+                HomeRowConfig.TraktList(TraktListKind.TRENDING, TmdbMediaType.MOVIE),
+                HomeRowConfig.MdbList(MdbListRow.IMDB_TOP_MOVIES),
             )
     }
 
@@ -119,6 +123,8 @@ class TestHomeRowSamples {
                 is HomeRowConfig.TmdbShelves -> foundTypes.add(it::class)
                 is HomeRowConfig.TmdbWatchlist -> foundTypes.add(it::class)
                 is HomeRowConfig.TmdbShelf -> foundTypes.add(it::class)
+                is HomeRowConfig.TraktList -> foundTypes.add(it::class)
+                is HomeRowConfig.MdbList -> foundTypes.add(it::class)
             }
         }
         Assert.assertEquals(HomeRowConfig::class.sealedSubclasses.size, foundTypes.size)

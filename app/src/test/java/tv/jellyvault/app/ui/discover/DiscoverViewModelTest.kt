@@ -65,6 +65,8 @@ class DiscoverViewModelTest {
         JvDispatchers.configure(dispatcher)
         every { servers.currentUser } returns JellyfinUser(id = userId, name = "u", serverId = UUID.randomUUID(), accessToken = "t")
         every { catalog.isConfigured } returns true
+        // No Trakt key: the Trakt rows stay out of the page (ExternalRowsTest covers them)
+        every { catalog.traktEnabled } returns false
         coEvery { catalog.trendingRow(any()) } returns listOf(card(1))
         coEvery { catalog.listRow(any(), any()) } returns listOf(card(2))
         coEvery { catalog.genreRow(any(), any()) } returns listOf(card(3))

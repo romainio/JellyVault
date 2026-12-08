@@ -3,8 +3,6 @@
     <string name="about">حول</string>
     <string name="active_recordings">التسجيلات النشطة</string>
     <string name="add_favorite">إضافة للمفضلة</string>
-    <string name="add_server">إضافة خادم</string>
-    <string name="add_user">إضافة مستخدم</string>
     <string name="audio">الصوت</string>
     <string name="birthplace">مكان الميلاد</string>
     <string name="bitrate">معدل البت</string>
@@ -127,8 +125,6 @@
     <string name="voice_error_start_failed">فشل بدء التعرف على الصوت</string>
     <string name="voice_error_timeout">انتهت مهلة التعرف على الصوت</string>
     <string name="retry">إعادة المحاولة</string>
-    <string name="select_server">اختر الخادم</string>
-    <string name="select_user">اختر المستخدم</string>
     <string name="show_debug_info">إظهار معلومات تصحيح الأخطاء</string>
     <string name="show_next_up_when">إظهار التالي</string>
     <string name="show">إظهار</string>

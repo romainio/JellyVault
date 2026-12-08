@@ -24,15 +24,17 @@ import tv.jellyvault.app.ui.tryRequestFocus
 fun HomeSettingsTmdbList(
     onClick: (HomeRowConfig) -> Unit,
     modifier: Modifier = Modifier,
+    /** Rows of the optional sources with a key (Trakt, MDBList), after the TMDB trending rows */
+    externalOptions: List<HomeRowConfig> = emptyList(),
     firstFocus: FocusRequester = remember { FocusRequester() },
 ) {
     LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
     val options =
-        remember {
+        remember(externalOptions) {
             listOf(
                 HomeRowConfig.TmdbTrending(TmdbMediaType.MOVIE),
                 HomeRowConfig.TmdbTrending(TmdbMediaType.TV),
-            ) + personalRows() + HomeRowConfig.TmdbWatchlist() + HomeRowConfig.TmdbShelves() +
+            ) + externalOptions + personalRows() + HomeRowConfig.TmdbWatchlist() + HomeRowConfig.TmdbShelves() +
                 CatalogGenre.entries.map { HomeRowConfig.TmdbGenre(it) }
         }
     Column(modifier = modifier) {

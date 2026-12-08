@@ -10,20 +10,20 @@ import tv.jellyvault.app.ui.theme.getThemeColors
 class JvColorsTest {
     @Test
     fun palette_values() {
-        assertEquals(Color(0xFF1A1720), JvColors.Night)
-        assertEquals(Color(0xFFF4F1F8), JvColors.Text)
-        assertEquals(Color(0xFFCBB8FF), JvColors.Lavender)
-        assertEquals(0.14f, JvColors.Glass.alpha, 0.01f)
+        assertEquals(Color(0xFF02071D), JvColors.Night)
+        assertEquals(Color(0xFFE7F0F9), JvColors.Text)
+        assertEquals(Color(0xFF6BCBF7), JvColors.Accent)
+        assertEquals(0.10f, JvColors.Glass.alpha, 0.01f)
     }
 
     @Test
-    fun violet_default_theme_is_the_jellyvault_palette() {
+    fun minuit_default_theme_is_the_jellyvault_palette() {
         val tv = getThemeColors(AppThemeColors.PURPLE).darkScheme
         assertEquals(JvColors.Night, tv.background)
         assertEquals(JvColors.Text, tv.onSurface)
         assertEquals(JvColors.Text, tv.border)
         assertEquals(JvColors.Night, tv.inverseOnSurface)
-        assertEquals(JvColors.Lavender, tv.primary)
+        assertEquals(JvColors.Accent, tv.primary)
         val m3 = getThemeColors(AppThemeColors.PURPLE).darkSchemeMaterial
         assertEquals(JvColors.Night, m3.background)
         assertEquals(JvColors.SurfaceHigh, m3.surfaceVariant)

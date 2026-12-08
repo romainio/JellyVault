@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
@@ -54,6 +56,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemKind
 import timber.log.Timber
 import tv.jellyvault.app.R
+import tv.jellyvault.app.catalog.BrowseTarget
 import tv.jellyvault.app.data.model.BaseItem
 import tv.jellyvault.app.preferences.UserPreferences
 import tv.jellyvault.app.ui.cards.GridCard
@@ -70,6 +73,7 @@ import tv.jellyvault.app.ui.detail.GridItemDetails
 import tv.jellyvault.app.ui.detail.livetv.ProgramDialog
 import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.onMain
+import tv.jellyvault.app.ui.theme.jv.JvColors
 import tv.jellyvault.app.ui.titleStringRes
 import tv.jellyvault.app.ui.tryRequestFocus
 import tv.jellyvault.app.util.JvDispatchers
@@ -105,7 +109,6 @@ fun SearchPage(
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val focusRequesters =
         remember(state.includedSearchableTypes.size) { List(RESULTS_START + state.includedSearchableTypes.size + 1) { FocusRequester() } }
-    val tmdbRowIndex = RESULTS_START + state.includedSearchableTypes.size
 
     var showViewOptions by rememberSaveable { mutableStateOf(false) }
     var showFilterTypeDialog by rememberSaveable { mutableStateOf(false) }
@@ -187,13 +190,14 @@ fun SearchPage(
         }
     }
 
-    Column(
+    // Two columns: the field, the microphone and the built-in keyboard on the left, results (or genres) on the right
+    Row(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxWidth(),
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.width(SEARCH_LEFT_WIDTH),
         ) {
             var isSearchActive by remember { mutableStateOf(false) }
             var isTextFieldFocused by remember { mutableStateOf(false) }
@@ -207,7 +211,8 @@ fun SearchPage(
                     }
 
                     else -> {
-                        focusManager.moveFocus(FocusDirection.Next)
+                        // To the built-in keyboard: "Next" found nothing from the field on the TV and Back did nothing
+                        focusManager.moveFocus(FocusDirection.Down)
                     }
                 }
             }
@@ -218,6 +223,7 @@ fun SearchPage(
                 modifier =
                     Modifier
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .fillMaxWidth()
                         .focusGroup()
                         .focusRestorer(textFieldFocusRequester)
                         .focusRequester(focusRequesters[SEARCH_ROW]),
@@ -254,7 +260,24 @@ fun SearchPage(
                             }.onPreviewKeyEvent { event ->
                                 val isActivationKey =
                                     event.key in listOf(Key.DirectionCenter, Key.Enter)
-                                if (event.type == KeyEventType.KeyUp && isActivationKey && !isSearchActive) {
+                                // The text field keeps the D-pad for its cursor, so the remote got stuck in it: move
+                                // focus ourselves (Up/Down always, Left/Right while not typing)
+                                val direction =
+                                    when (event.key) {
+                                        Key.DirectionUp -> FocusDirection.Up
+                                        Key.DirectionDown -> FocusDirection.Down
+                                        Key.DirectionLeft -> FocusDirection.Left.takeUnless { isSearchActive }
+                                        Key.DirectionRight -> FocusDirection.Right.takeUnless { isSearchActive }
+                                        else -> null
+                                    }
+                                if (direction != null) {
+                                    if (event.type == KeyEventType.KeyDown) {
+                                        isSearchActive = false
+                                        keyboardController?.hide()
+                                        focusManager.moveFocus(direction)
+                                    }
+                                    true
+                                } else if (event.type == KeyEventType.KeyUp && isActivationKey && !isSearchActive) {
                                     isSearchActive = true
                                     keyboardController?.show()
                                     true
@@ -263,32 +286,60 @@ fun SearchPage(
                                 }
                             },
                 )
-
+            }
+            SearchKeyboard(
+                onType = { c ->
+                    query = (query + c).take(MAX_QUERY)
+                },
+                onErase = { query = query.dropLast(1) },
+                onClear = { query = "" },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.jv_search_keyboard_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = JvColors.TextMuted,
+                    modifier = Modifier.weight(1f),
+                )
                 ExpandableFaButton(
                     title = R.string.view_options,
                     iconStringRes = R.string.fa_sliders,
                     onClick = { showViewOptions = true },
-                    modifier = Modifier.padding(start = 12.dp),
                 )
             }
         }
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
         ) {
-            // One grid of movies and series, from the server and from TMDB (✓ on owned titles)
-            SearchCombinedResults(
-                result = unifiedResults,
-                mosaic = mosaic,
-                focusRequester = focusRequesters[COMBINED_ROW],
-                onClickItem = onClickItem,
-                onLongClickItem = { index, item ->
-                    if (!item.isRemote) onLongClickItem(COMBINED_ROW, index, item)
-                },
-                onPlayItem = onPlayItem,
-                onClickPosition = { setPosition(it) },
-                positionCallback = positionCallback,
-                modifier = Modifier.fillMaxSize(),
-            )
+            // Nothing typed: genres to browse, each opening its own endless page
+            if (query.isBlank()) {
+                SearchGenreGrid(
+                    onClickGenre = { genre, kind ->
+                        viewModel.navigationManager.navigateTo(Destination.TmdbBrowse(BrowseTarget.Genre(genre, kind)))
+                    },
+                    focusRequester = focusRequesters[COMBINED_ROW],
+                    modifier = Modifier.fillMaxSize().padding(top = 16.dp),
+                )
+            } else {
+                // One grid of movies and series, from the server and from TMDB (✓ on owned titles)
+                SearchCombinedResults(
+                    result = unifiedResults,
+                    mosaic = mosaic,
+                    focusRequester = focusRequesters[COMBINED_ROW],
+                    onClickItem = onClickItem,
+                    onLongClickItem = { index, item ->
+                        if (!item.isRemote) onLongClickItem(COMBINED_ROW, index, item)
+                    },
+                    onPlayItem = onPlayItem,
+                    onClickPosition = { setPosition(it) },
+                    positionCallback = positionCallback,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         contextMenu.Compose()
     }
@@ -469,6 +520,7 @@ private fun <T : CardGridItem> SearchGrid(
             showJumpButtons = false,
             showLetterButtons = false,
             positionCallback = positionCallback,
+            columns = SEARCH_RESULT_COLUMNS,
             modifier = Modifier.fillMaxSize(),
             cardContent = cardContent,
         )
@@ -574,3 +626,9 @@ internal fun searchFocusTarget(results: List<SearchResult?>): Int? {
     }
     return null
 }
+
+private val SEARCH_LEFT_WIDTH = 320.dp
+private const val MAX_QUERY = 40
+
+/** Results beside the keyboard: four posters a line, big enough to read from the sofa (six were thumbnails) */
+private const val SEARCH_RESULT_COLUMNS = 4

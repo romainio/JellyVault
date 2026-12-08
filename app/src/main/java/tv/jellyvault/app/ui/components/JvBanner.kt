@@ -29,7 +29,7 @@ import tv.jellyvault.app.ui.theme.jv.JvColors
 import tv.jellyvault.app.ui.theme.jv.JvShapes
 
 /**
- * A short confirmation ("Demandé à Radarr", "Note enregistrée"…)
+ * A short confirmation ("Requested from Radarr", "Rating saved"…)
  */
 data class JvBannerMessage(
     val text: String,

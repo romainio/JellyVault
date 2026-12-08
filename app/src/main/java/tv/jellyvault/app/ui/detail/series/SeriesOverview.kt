@@ -33,6 +33,7 @@ import tv.jellyvault.app.ui.components.ContextMenuActions
 import tv.jellyvault.app.ui.components.ContextMenuDialog
 import tv.jellyvault.app.ui.components.ErrorMessage
 import tv.jellyvault.app.ui.components.LoadingPage
+import tv.jellyvault.app.ui.components.LoadingSkeleton
 import tv.jellyvault.app.ui.data.AddPlaylistViewModel
 import tv.jellyvault.app.ui.data.ItemDetailsDialog
 import tv.jellyvault.app.ui.data.ItemDetailsDialogInfo
@@ -171,7 +172,7 @@ fun SeriesOverview(
         DataLoadingState.Loading,
         DataLoadingState.Pending,
         -> {
-            LoadingPage(modifier)
+            LoadingPage(modifier, skeleton = LoadingSkeleton.TITLE)
         }
 
         is DataLoadingState.Success<BaseItem> -> {
@@ -286,6 +287,7 @@ fun SeriesOverview(
                                 canRemoveContinueWatching = false,
                                 canRemoveNextUp = false,
                                 actions = contextActions,
+                                asOptionsSheet = true,
                             )
                     }
                 },

@@ -30,6 +30,7 @@ import tv.jellyvault.app.data.model.GetItemsFilter
 import tv.jellyvault.app.preferences.UserPreferences
 import tv.jellyvault.app.ui.components.CollectionFolderView
 import tv.jellyvault.app.ui.components.LoadingPage
+import tv.jellyvault.app.ui.components.LoadingSkeleton
 import tv.jellyvault.app.ui.components.TabDetails
 import tv.jellyvault.app.ui.components.TabbedPage
 import tv.jellyvault.app.ui.components.ViewOptionsPoster
@@ -40,7 +41,7 @@ import tv.jellyvault.app.ui.theme.jv.JvShapes
 import tv.jellyvault.app.ui.tryRequestFocus
 
 /**
- * "Ma bibliothèque": everything the user owns, as a Movies tab and a Series tab (library grids with sort and filters)
+ * "My library": everything the user owns, as a Movies tab and a Series tab (library grids with sort and filters)
  */
 @Composable
 fun MyLibraryPage(
@@ -52,7 +53,7 @@ fun MyLibraryPage(
     val current =
         when (val st = state) {
             MyLibraryState.Loading -> {
-                LoadingPage(modifier)
+                LoadingPage(modifier, skeleton = LoadingSkeleton.GRID)
                 return
             }
 

@@ -26,7 +26,7 @@ import tv.jellyvault.app.ui.rememberPosition
 import tv.jellyvault.app.ui.util.LocalInterfaceCustomization
 
 /**
- * Films / Séries page: TMDB discovery ("Pour vous" rows and genres) instead of the plain library
+ * Movies / Series page: TMDB discovery ("For you" rows and genres) instead of the plain library
  */
 @Composable
 fun DiscoverPage(
@@ -96,6 +96,7 @@ private fun DiscoverRows(
         }.collect { viewModel.onVisibleRow(it) }
     }
     HomePageContent(
+        rowsToScreenEdges = true,
         homeRows = rows,
         position = position,
         onFocusPosition = {

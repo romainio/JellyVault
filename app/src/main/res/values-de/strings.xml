@@ -3,8 +3,6 @@
     <string name="about">Über diese App</string>
     <string name="active_recordings">Aktive Aufnahmen</string>
     <string name="add_favorite">Zu Favoriten hinzufügen</string>
-    <string name="add_server">Server hinzufügen</string>
-    <string name="add_user">Benutzer hinzufügen</string>
     <string name="audio">Ton</string>
     <string name="birthplace">Geburtsort</string>
     <string name="bitrate">Bitrate</string>
@@ -42,8 +40,6 @@
     <string name="save">Speichern</string>
     <string name="search">Suche</string>
     <string name="searching">Suche…</string>
-    <string name="select_server">Server auswählen</string>
-    <string name="select_user">Benutzer auswählen</string>
     <string name="subtitles">Untertitel</string>
     <string name="switch_servers">Server wechseln</string>
     <plurals name="trailers">
@@ -509,7 +505,6 @@
     <string name="volume_medium">Mittel</string>
     <string name="volume_high">Hoch</string>
     <string name="volume_full">Voll</string>
-    <string name="purple">Lila</string>
     <string name="orange">Orange</string>
     <string name="black">Schwarz</string>
     <string name="backdrop_style_image">Nur Bild</string>

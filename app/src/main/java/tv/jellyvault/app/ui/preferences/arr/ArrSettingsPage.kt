@@ -71,7 +71,7 @@ fun ArrSettingsPage(
         item {
             Text(
                 text = serviceName,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(bottom = 16.dp),
             )

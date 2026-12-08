@@ -10,7 +10,9 @@ import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.serializer.UUIDSerializer
 import tv.jellyvault.app.catalog.CatalogGenre
 import tv.jellyvault.app.catalog.CatalogMediaType
+import tv.jellyvault.app.catalog.mdblist.MdbListRow
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.trakt.TraktListKind
 import tv.jellyvault.app.preferences.PrefContentScale
 import tv.jellyvault.app.ui.AspectRatio
 import tv.jellyvault.app.ui.Cards
@@ -227,7 +229,7 @@ sealed interface HomeRowConfig {
     }
 
     /**
-     * "Vos réalisateurs": films not seen yet of the directors the user likes most; hidden without enough ratings
+     * "Your directors": films not seen yet of the directors the user likes most; hidden without enough ratings
      */
     @Serializable
     @SerialName("TmdbDirectors")
@@ -249,7 +251,7 @@ sealed interface HomeRowConfig {
     }
 
     /**
-     * "Styles variés": expands on the home into the styles planned for the period (see ShelfSource)
+     * "Varied styles": expands on the home into the styles planned for the period (see ShelfSource)
      */
     @Serializable
     @SerialName("TmdbShelves")
@@ -282,6 +284,31 @@ sealed interface HomeRowConfig {
         override val viewOptions: HomeRowViewOptions = HomeRowViewOptions(),
     ) : HomeRowConfig {
         override fun updateViewOptions(viewOptions: HomeRowViewOptions): TmdbGenre = this.copy(viewOptions = viewOptions)
+    }
+
+    /**
+     * A public Trakt list (trending, most anticipated, popular), matched to TMDB titles; hidden without a Trakt key
+     */
+    @Serializable
+    @SerialName("TraktList")
+    data class TraktList(
+        val kind: TraktListKind,
+        val mediaType: TmdbMediaType,
+        override val viewOptions: HomeRowViewOptions = HomeRowViewOptions(),
+    ) : HomeRowConfig {
+        override fun updateViewOptions(viewOptions: HomeRowViewOptions): TraktList = this.copy(viewOptions = viewOptions)
+    }
+
+    /**
+     * An IMDb chart kept by MDBList (Top 250 movies or series), matched to TMDB titles; hidden without an MDBList key
+     */
+    @Serializable
+    @SerialName("MdbList")
+    data class MdbList(
+        val list: MdbListRow,
+        override val viewOptions: HomeRowViewOptions = HomeRowViewOptions(),
+    ) : HomeRowConfig {
+        override fun updateViewOptions(viewOptions: HomeRowViewOptions): MdbList = this.copy(viewOptions = viewOptions)
     }
 }
 

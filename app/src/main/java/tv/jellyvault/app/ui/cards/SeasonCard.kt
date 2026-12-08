@@ -26,8 +26,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
@@ -36,7 +34,7 @@ import tv.jellyvault.app.data.model.BaseItem
 import tv.jellyvault.app.ui.AspectRatios
 import tv.jellyvault.app.ui.LocalImageUrlService
 import tv.jellyvault.app.ui.enableMarquee
-import tv.jellyvault.app.ui.theme.jv.JvCardDefaults
+import tv.jellyvault.app.ui.theme.jv.JvCard
 
 /**
  * A Card for a TV Show Season, but can generally show most items
@@ -161,7 +159,8 @@ fun SeasonCard(
         verticalArrangement = Arrangement.spacedBy(4.dp), // Fixed base spacing
         modifier = modifier.size(width, height),
     ) {
-        Card(
+        // Same look as a TV Material Card, without recomposing on each frame of its focus animation
+        JvCard(
             modifier =
                 Modifier
                     .size(imageWidth, imageHeight)
@@ -169,14 +168,7 @@ fun SeasonCard(
             onClick = onClick,
             onLongClick = onLongClick,
             interactionSource = interactionSource,
-            scale = JvCardDefaults.scale(),
-            border = JvCardDefaults.border(),
-            glow = JvCardDefaults.glow(),
-            shape = JvCardDefaults.shape(),
-            colors =
-                CardDefaults.colors(
-                    containerColor = Color.Transparent,
-                ),
+            containerColor = Color.Transparent,
         ) {
             Box(
                 modifier =

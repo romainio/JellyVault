@@ -20,11 +20,13 @@ import tv.jellyvault.app.catalog.arr.ArrSettings
 import tv.jellyvault.app.catalog.arr.ArrSettingsSerializer
 import tv.jellyvault.app.catalog.key
 import tv.jellyvault.app.catalog.library.JellyfinLibraryItemSource
+import tv.jellyvault.app.catalog.library.LibraryIndexStore
 import tv.jellyvault.app.catalog.library.LibraryItemSource
 import tv.jellyvault.app.catalog.shelves.LocalShelfSource
 import tv.jellyvault.app.catalog.shelves.ShelfSource
 import tv.jellyvault.app.catalog.taste.DirectorStore
 import tv.jellyvault.app.catalog.taste.JellyfinTasteSource
+import tv.jellyvault.app.catalog.taste.RecommendationStore
 import tv.jellyvault.app.catalog.taste.TasteAffinityStore
 import tv.jellyvault.app.catalog.taste.TasteSource
 import tv.jellyvault.app.catalog.tmdb.TmdbCredential
@@ -67,6 +69,19 @@ object CatalogModule {
 
     @Provides
     @Singleton
+    fun recommendationStore(
+        @ApplicationContext context: Context,
+        @IoCoroutineScope scope: CoroutineScope,
+    ): RecommendationStore = RecommendationStore(File(context.filesDir, TASTE_DIR), scope)
+
+    @Provides
+    @Singleton
+    fun libraryIndexStore(
+        @ApplicationContext context: Context,
+    ): LibraryIndexStore = LibraryIndexStore(File(context.noBackupFilesDir, LIBRARY_INDEX_DIR))
+
+    @Provides
+    @Singleton
     fun directorStore(
         @ApplicationContext context: Context,
     ): DirectorStore = DirectorStore(File(context.filesDir, TASTE_DIR))
@@ -101,6 +116,7 @@ object CatalogModule {
 
     const val ARR_SETTINGS_FILE = "arr_settings.pb"
     const val TASTE_DIR = "taste"
+    const val LIBRARY_INDEX_DIR = "library_index"
     const val TMDB_KEY_FILE = "tmdb_key"
 
     /** In no-backup storage, like the Radarr/Sonarr keys: the session never leaves the device */

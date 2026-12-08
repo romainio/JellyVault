@@ -49,6 +49,7 @@ import tv.jellyvault.app.ui.indexOfFirstOrNull
 import tv.jellyvault.app.ui.playback.overlay.BottomDialog
 import tv.jellyvault.app.ui.playback.overlay.BottomDialogItem
 import tv.jellyvault.app.ui.playback.overlay.PlaybackAction
+import tv.jellyvault.app.ui.preferences.SwitchPreference
 import tv.jellyvault.app.ui.tryRequestFocus
 import kotlin.time.Duration
 
@@ -73,6 +74,8 @@ data class PlaybackSettings(
     val subtitleDelay: Duration,
     val hasSubtitleDownloadPermission: Boolean,
     val playbackSpeedEnabled: Boolean,
+    /** Current stereo sound option, or null when the player cannot down-mix (not offered then) */
+    val stereoSound: Boolean? = null,
 )
 
 /**
@@ -197,6 +200,21 @@ fun PlaybackDialog(
                     onPlaybackActionClick.invoke(PlaybackAction.ToggleAudio(choice.index))
                 },
                 gravity = rightGravity,
+                footer =
+                    settings.stereoSound?.let { stereoSound ->
+                        {
+                            // Switching reloads the stream at the same position (see toggleStereoSound)
+                            SwitchPreference(
+                                title = stringResource(R.string.downmix_stereo),
+                                summary = stringResource(R.string.downmix_stereo_summary),
+                                value = stereoSound,
+                                onClick = {
+                                    onDismissRequest.invoke()
+                                    onPlaybackActionClick.invoke(PlaybackAction.ToggleStereoSound)
+                                },
+                            )
+                        }
+                    },
             )
         }
 
@@ -451,6 +469,7 @@ fun StreamChoiceBottomDialog(
     onSelectChoice: (Int, SimpleMediaStream) -> Unit,
     gravity: Int,
     currentChoice: Int? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val focusRequesters = remember(choices.size) { List(choices.size) { FocusRequester() } }
     if (currentChoice != null) {
@@ -512,6 +531,12 @@ fun StreamChoiceBottomDialog(
                         interactionSource = interactionSource,
                         modifier = Modifier.focusRequester(focusRequesters[index]),
                     )
+                }
+                if (footer != null) {
+                    item {
+                        if (choices.isNotEmpty()) HorizontalDivider()
+                        footer()
+                    }
                 }
             }
         }

@@ -892,7 +892,7 @@ fun CollectionFolderViewContent(
             DataLoadingState.Loading,
             DataLoadingState.Pending,
             -> {
-                LoadingPage(Modifier.fillMaxSize())
+                LoadingPage(Modifier.fillMaxSize(), skeleton = LoadingSkeleton.GRID)
             }
 
             is DataLoadingState.Error -> {
@@ -959,7 +959,7 @@ fun CollectionFolderViewContent(
                         DataLoadingState.Loading,
                         DataLoadingState.Pending,
                         -> {
-                            LoadingPage(Modifier.fillMaxSize())
+                            LoadingPage(Modifier.fillMaxSize(), skeleton = LoadingSkeleton.GRID)
                         }
 
                         is DataLoadingState.Success<List<BaseItem?>> -> {

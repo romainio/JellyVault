@@ -3,8 +3,6 @@
     <string name="about">O aplikaci</string>
     <string name="active_recordings">Aktivní nahrávání</string>
     <string name="add_favorite">Oblíbené</string>
-    <string name="add_server">Přidat server</string>
-    <string name="add_user">Přidat uživatele</string>
     <string name="audio">Zvuk</string>
     <string name="birthplace">Místo narození</string>
     <string name="bitrate">Bitrate</string>
@@ -123,8 +121,6 @@
     <string name="voice_error_start_failed">Nepodařilo se spustit rozpoznávání hlasu</string>
     <string name="voice_error_timeout">Časový limit pro rozpoznávání hlasu vypršel</string>
     <string name="retry">Zkusit znovu</string>
-    <string name="select_server">Vybrat server</string>
-    <string name="select_user">Vybrat Uživatele</string>
     <string name="show_debug_info">Zobrazit informace o ladění</string>
     <string name="show_next_up_when">Zobrazit další</string>
     <string name="show">Ukázat</string>
@@ -492,7 +488,6 @@
     <string name="volume_medium">Střední</string>
     <string name="volume_high">Vysoká</string>
     <string name="volume_full">Plná</string>
-    <string name="purple">Fialová</string>
     <string name="orange">Oranžová</string>
     <string name="bold_blue">Odvážná modrá</string>
     <string name="black">Černá</string>

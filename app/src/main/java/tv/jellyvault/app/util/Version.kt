@@ -92,6 +92,15 @@ data class Version(
         }
 
         /**
+         * The first version found inside a longer text, e.g. a release named "JellyVault 1.3.0", or null
+         */
+        fun tryFind(text: String?): Version? {
+            if (text == null) return null
+            val match = VERSION_REGEX.find(text) ?: return null
+            return tryFromString(match.value)
+        }
+
+        /**
          * Attempt to parse a version string or else return null
          */
         fun tryFromString(version: String?): Version? {

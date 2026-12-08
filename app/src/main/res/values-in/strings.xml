@@ -3,8 +3,6 @@
     <string name="about">Tentang</string>
     <string name="active_recordings">Rekaman Aktif</string>
     <string name="add_favorite">Favorit</string>
-    <string name="add_server">Tambahkan Server</string>
-    <string name="add_user">Tambahkan Pengguna</string>
     <string name="audio">Audio</string>
     <string name="birthplace">Tempat Lahir</string>
     <string name="bitrate">Bitrate</string>
@@ -99,8 +97,6 @@
     <string name="search_and_download"><![CDATA[Pencarian &amp; Unduhan]]></string>
     <string name="search">Pencarian</string>
     <string name="searching">Mencari…</string>
-    <string name="select_server">Pilih Server</string>
-    <string name="select_user">Pilh Pengguna</string>
     <string name="show_debug_info">Tampilkan informasi diagnostik</string>
     <string name="show_next_up_when">Tampilkan Selanjutnya</string>
     <string name="show">Tampilkan</string>
@@ -468,7 +464,6 @@
     <string name="volume_medium">Sedang</string>
     <string name="volume_high">Tinggi</string>
     <string name="volume_full">Penuh</string>
-    <string name="purple">Ungu</string>
     <string name="orange">Oranye</string>
     <string name="bold_blue">Biru Tegas</string>
     <string name="black">Hitam</string>

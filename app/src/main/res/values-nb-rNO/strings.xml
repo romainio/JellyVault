@@ -3,8 +3,6 @@
     <string name="about">Om</string>
     <string name="active_recordings">Aktive opptak</string>
     <string name="add_favorite">Legg til favoritt</string>
-    <string name="add_server">Legg til server</string>
-    <string name="add_user">Legg til bruker</string>
     <string name="audio">Lyd</string>
     <string name="birthplace">Fødested</string>
     <string name="bitrate">Bitrate</string>
@@ -97,8 +95,6 @@
     <string name="search_and_download">Søk og last ned</string>
     <string name="search">Søk</string>
     <string name="searching">Søker…</string>
-    <string name="select_server">Velg server</string>
-    <string name="select_user">Velg bruker</string>
     <string name="show_debug_info">Vis feilsøkingsinfo</string>
     <string name="show_next_up_when">Vis \'Neste\'</string>
     <string name="show">Serie</string>
@@ -487,7 +483,6 @@
     <string name="volume_medium">Middels</string>
     <string name="volume_high">Høy</string>
     <string name="volume_full">Full</string>
-    <string name="purple">Lilla</string>
     <string name="orange">Oransje</string>
     <string name="bold_blue">Dristig Blå</string>
     <string name="black">Svart</string>

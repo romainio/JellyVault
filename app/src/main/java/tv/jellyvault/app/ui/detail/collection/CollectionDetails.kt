@@ -45,6 +45,7 @@ import tv.jellyvault.app.ui.components.ErrorMessage
 import tv.jellyvault.app.ui.components.HeaderUtils
 import tv.jellyvault.app.ui.components.HiddenFocusBox
 import tv.jellyvault.app.ui.components.LoadingPage
+import tv.jellyvault.app.ui.components.LoadingSkeleton
 import tv.jellyvault.app.ui.components.Optional
 import tv.jellyvault.app.ui.data.AddPlaylistViewModel
 import tv.jellyvault.app.ui.data.ItemDetailsDialog
@@ -165,7 +166,7 @@ fun CollectionDetails(
         LoadingState.Loading,
         LoadingState.Pending,
         -> {
-            LoadingPage(modifier)
+            LoadingPage(modifier, skeleton = LoadingSkeleton.GRID)
         }
 
         LoadingState.Success -> {

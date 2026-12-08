@@ -6,6 +6,7 @@ package tv.jellyvault.app.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,8 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -30,12 +34,15 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceGlow
 import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.ClickableSurfaceShape
+import androidx.tv.material3.Glow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.ProvideTextStyle
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import tv.jellyvault.app.ui.theme.jv.JvColors
 import tv.jellyvault.app.ui.theme.jv.JvFocus
 import tv.jellyvault.app.ui.theme.jv.JvShapes
+import tv.jellyvault.app.ui.theme.jv.lightGlow
 
 enum class ButtonStyle { Primary, Secondary }
 
@@ -58,7 +65,7 @@ fun buttonPalette(
 ): ButtonPalette =
     when (style) {
         // Only the focused button is solid: the main one is a brighter glass at rest, so focus never hides behind it.
-        // Disabled primary shows a status ("Téléchargement 42 %"): glass with light text so it stays readable
+        // Disabled primary shows a status ("Downloading 42%"): glass with light text so it stays readable
         ButtonStyle.Primary -> {
             ButtonPalette(
                 onSurface.copy(alpha = 0.24f),
@@ -124,6 +131,7 @@ fun Button(
     enabled: Boolean = true,
     style: ButtonStyle = ButtonStyle.Secondary,
     scale: ClickableSurfaceScale = ClickableSurfaceDefaults.scale(focusedScale = JvFocus.BUTTON_SCALE),
+    // The soft light of the focused button is drawn by lightGlow (a real blur), not by an elevation shadow
     glow: ClickableSurfaceGlow = ClickableSurfaceDefaults.glow(),
     shape: ClickableSurfaceShape =
         ClickableSurfaceDefaults.shape(
@@ -149,8 +157,13 @@ fun Button(
     tonalElevation: Dp = 0.dp,
     border: ClickableSurfaceBorder =
         ClickableSurfaceDefaults.border(
-            border = Border.None,
-            focusedBorder = Border(BorderStroke(JvFocus.BORDER, MaterialTheme.colorScheme.border), shape = JvShapes.Button),
+            // Glass: a brighter top edge fading down, like light on a pane
+            border =
+                Border(
+                    BorderStroke(1.dp, Brush.verticalGradient(listOf(JvColors.GlassEdge, Color.Transparent))),
+                    shape = JvShapes.Button,
+                ),
+            focusedBorder = Border.None,
             pressedBorder = Border.None,
             disabledBorder = Border.None,
             focusedDisabledBorder =
@@ -168,8 +181,10 @@ fun Button(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
     Surface(
-        modifier = modifier.semantics { role = Role.Button },
+        modifier = modifier.lightGlow(focused && enabled).semantics { role = Role.Button },
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
@@ -179,7 +194,7 @@ fun Button(
         colors = colors,
         tonalElevation = tonalElevation,
         border = border,
-        interactionSource = interactionSource,
+        interactionSource = source,
     ) {
         ProvideTextStyle(value = MaterialTheme.typography.labelLarge) {
             Row(

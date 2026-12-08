@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOut
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,6 +64,8 @@ import tv.jellyvault.app.ui.playback.AnalyticsState
 import tv.jellyvault.app.ui.playback.ControllerViewState
 import tv.jellyvault.app.ui.playback.CurrentPlayback
 import tv.jellyvault.app.ui.playback.PlaybackDialogType
+import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvShapes
 import kotlin.time.Duration
 
 /**
@@ -210,6 +214,11 @@ fun PlaybackOverlay(
                             Modifier
                                 // Keep the buttons inside the TV safe area: some TVs crop the screen edges
                                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                                // The controls sit on a dark glass panel, readable over any picture
+                                .clip(JvShapes.Panel)
+                                .background(JvColors.Night.copy(alpha = 0.55f))
+                                .border(1.dp, JvColors.Glass, JvShapes.Panel)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
                                 .onGloballyPositioned {
                                     controllerHeight = with(density) { it.size.height.toDp() }
                                 },

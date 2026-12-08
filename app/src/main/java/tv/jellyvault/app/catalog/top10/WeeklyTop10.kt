@@ -3,6 +3,8 @@ package tv.jellyvault.app.catalog.top10
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -11,6 +13,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
+import tv.jellyvault.app.services.hilt.IoCoroutineScope
 import tv.jellyvault.app.services.hilt.StandardOkHttpClient
 import tv.jellyvault.app.util.JvDispatchers
 import java.io.File
@@ -106,6 +109,16 @@ class WeeklyTop10Cache(
         return cached?.titles.orEmpty()
     }
 
+    /** The cached titles, whatever their age, and whether a download is due */
+    fun cached(
+        today: LocalDate,
+        nowMillis: Long,
+    ): Pair<List<String>, Boolean> {
+        val cached = read()
+        val cachedWeek = cached?.let { runCatching { LocalDate.parse(it.week) }.getOrNull() }
+        return cached?.titles.orEmpty() to needsRefresh(cachedWeek, cached?.fetchedAt, today, nowMillis)
+    }
+
     /**
      * The cached titles, downloading first when [needsRefresh]; a failed download keeps the cache
      */
@@ -143,19 +156,26 @@ class WeeklyTop10
     constructor(
         @StandardOkHttpClient okHttpClient: OkHttpClient,
         @ApplicationContext context: Context,
+        @param:IoCoroutineScope private val scope: CoroutineScope,
     ) {
         private val client = okHttpClient.newBuilder().callTimeout(2, TimeUnit.MINUTES).build()
         private val cache = WeeklyTop10Cache(File(context.filesDir, "weekly_top10.json"))
 
         internal var now: () -> Long = System::currentTimeMillis
 
-        /** One download at a time, even when the Séries page opens again meanwhile */
+        /** One download at a time, even when the Series page opens again meanwhile */
         private val mutex = Mutex()
 
-        suspend fun titles(): List<String> =
-            mutex.withLock {
-                load()
-            }
+        /**
+         * The Top 10 titles. A list from last week fills the row at once while the new file downloads in the background
+         * (32 MB: on the way to the home it held a row, and one of the four catalog request slots, for up to two minutes)
+         */
+        suspend fun titles(): List<String> {
+            val (cached, due) = withContext(JvDispatchers.IO) { cache.cached(LocalDate.now(), now()) }
+            if (cached.isEmpty()) return mutex.withLock { load() }
+            if (due && !mutex.isLocked) scope.launch { mutex.withLock { load() } }
+            return cached
+        }
 
         private suspend fun load(): List<String> =
             withContext(JvDispatchers.IO) {

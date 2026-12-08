@@ -8,7 +8,8 @@
 | Español | [Guía de uso](es.md) |
 | Deutsch | [Benutzerhandbuch](de.md) |
 
-Each guide covers installation, Jellyfin sign-in, the TMDB key, Radarr and Sonarr, requests, the TMDB account and
-ratings, language, updates and troubleshooting.
+Each guide covers installation, Jellyfin sign-in, getting around the app, the TMDB key, Radarr and Sonarr, requests,
+the TMDB account and ratings, the optional Trakt and MDBList keys, sound on TV speakers, language, updates and
+troubleshooting.
 
 [Back to the README](../../README.md)

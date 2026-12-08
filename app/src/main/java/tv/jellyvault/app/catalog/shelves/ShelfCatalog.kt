@@ -29,7 +29,7 @@ enum class ShelfGroup {
 }
 
 /**
- * One style of the varied home ("Films français", "Thrillers d'action"…). A home plan is a list of shelf ids,
+ * One style of the varied home ("French films", "Action thrillers"…). A home plan is a list of shelf ids,
  * so a server can send the same plan later.
  */
 class Shelf(

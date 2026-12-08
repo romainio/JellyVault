@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,22 +31,25 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -81,17 +85,13 @@ import tv.jellyvault.app.data.model.JellyfinServer
 import tv.jellyvault.app.data.model.JellyfinUser
 import tv.jellyvault.app.preferences.UserPreferences
 import tv.jellyvault.app.services.BackdropService
-import tv.jellyvault.app.services.MusicService
 import tv.jellyvault.app.services.NavDrawerService
 import tv.jellyvault.app.services.NavigationManager
-import tv.jellyvault.app.services.SetupDestination
-import tv.jellyvault.app.services.SetupNavigationManager
 import tv.jellyvault.app.ui.FontAwesome
 import tv.jellyvault.app.ui.components.TimeDisplay
 import tv.jellyvault.app.ui.ifElse
 import tv.jellyvault.app.ui.launchDefault
 import tv.jellyvault.app.ui.preferences.PreferenceScreenOption
-import tv.jellyvault.app.ui.setup.UserIconCardImage
 import tv.jellyvault.app.ui.spacedByWithFooter
 import tv.jellyvault.app.ui.toServerString
 import tv.jellyvault.app.ui.tryRequestFocus
@@ -105,9 +105,7 @@ class NavDrawerViewModel
         private val api: ApiClient,
         private val navDrawerService: NavDrawerService,
         val navigationManager: NavigationManager,
-        val setupNavigationManager: SetupNavigationManager,
         val backdropService: BackdropService,
-        private val musicService: MusicService,
     ) : ViewModel() {
         val serviceState = navDrawerService.state
 
@@ -194,13 +192,6 @@ class NavDrawerViewModel
                         break
                     }
                 }
-            }
-        }
-
-        fun navigateToSetup(userList: SetupDestination) {
-            viewModelScope.launchDefault {
-                musicService.stop()
-                setupNavigationManager.navigateTo(userList)
             }
         }
     }
@@ -290,343 +281,129 @@ fun NavDrawer(
 
     val focusRequester = remember { FocusRequester() }
 
-    // If the user presses back while on the home page, open the nav drawer, another back press will quit the app
-    BackHandler(enabled = (drawerState.currentValue == DrawerValue.Closed && destination is Destination.Home)) {
-        drawerState.setValue(DrawerValue.Open)
-        focusRequester.requestFocus()
-    }
     val serviceState by viewModel.serviceState.collectAsState()
     val state by viewModel.state.collectAsState()
     val moreExpanded = state.moreExpanded
     // A negative index is a built-in page, >=0 is a library
     val selectedIndex = state.selectedIndex
 
-    BackHandler(enabled = moreExpanded && drawerState.currentValue == DrawerValue.Open) {
-        viewModel.setShowMore(false)
-    }
-
-    val closedDrawerWidth = CollapsedDrawerItemWidth
-
-    ModalNavigationDrawer(
-        modifier = modifier,
-        drawerState = drawerState,
-        drawerContent = { drawerValue ->
-            val isOpen = drawerValue.isOpen
-            val spacedBy = 4.dp
-            val searchFocusRequester = remember { FocusRequester() }
-
-            ProvideTextStyle(MaterialTheme.typography.labelMedium) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(spacedBy),
-                    modifier = Modifier.fillMaxHeight(),
-                ) {
-                    // Even though some must be clicked, focusing on it should clear other focused items
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val userImageUrl = remember(user) { viewModel.getUserImage(user) }
-                    ProfileIcon(
-                        user = user,
-                        imageUrl = userImageUrl,
-                        serverName = server.name ?: server.url,
-                        drawerOpen = isOpen,
-                        interactionSource = interactionSource,
-                        onClick = {
-                            viewModel.navigateToSetup(
-                                SetupDestination.UserList(server),
-                            )
-                        },
-                        modifier = Modifier,
-                    )
-                    AnimatedVisibility(
-                        visible = serviceState.nowPlayingEnabled,
-                        enter = expandVertically(expandFrom = Alignment.Top),
-                        exit = shrinkVertically(shrinkTowards = Alignment.Top),
-                    ) {
-                        val interactionSource = remember { MutableInteractionSource() }
-                        IconNavItem(
-                            text = stringResource(R.string.now_playing),
-                            subtext = serviceState.nowPlayingTitle,
-                            icon = Icons.Default.PlayArrow,
-                            selected = selectedIndex == NOW_PLAYING_INDEX,
-                            drawerOpen = isOpen,
-                            interactionSource = interactionSource,
-                            onClick = {
-                                viewModel.setIndex(NOW_PLAYING_INDEX)
-                                viewModel.navigationManager.navigateTo(Destination.NowPlaying)
-                            },
-                            modifier =
-                                Modifier
-                                    .ifElse(
-                                        selectedIndex == NOW_PLAYING_INDEX,
-                                        Modifier.focusRequester(focusRequester),
-                                    ),
-                        )
-                    }
-                    LazyColumn(
-                        state = navDrawerListState,
-                        contentPadding = PaddingValues(0.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedByWithFooter(spacedBy),
-                        modifier =
-                            Modifier
-                                .focusGroup()
-                                .focusProperties {
-                                    onEnter = {
-                                        if (requestedFocusDirection == FocusDirection.Down) {
-                                            searchFocusRequester.tryRequestFocus()
-                                        } else {
-                                            focusRequester.tryRequestFocus()
-                                        }
-                                    }
-                                }.fillMaxHeight(),
-                    ) {
-                        item {
-                            val interactionSource = remember { MutableInteractionSource() }
-                            IconNavItem(
-                                text = stringResource(R.string.search),
-                                icon = Icons.Default.Search,
-                                selected = selectedIndex == SEARCH_INDEX,
-                                drawerOpen = isOpen,
-                                interactionSource = interactionSource,
-                                onClick = {
-                                    viewModel.setIndex(SEARCH_INDEX)
-                                    viewModel.navigationManager.navigateToFromDrawer(Destination.Search())
-                                },
-                                modifier =
-                                    Modifier
-                                        .focusRequester(searchFocusRequester)
-                                        .ifElse(
-                                            selectedIndex == SEARCH_INDEX,
-                                            Modifier.focusRequester(focusRequester),
-                                        ),
-                            )
-                        }
-                        item {
-                            val interactionSource = remember { MutableInteractionSource() }
-                            IconNavItem(
-                                text = stringResource(R.string.home),
-                                icon = Icons.Default.Home,
-                                selected = selectedIndex == HOME_INDEX,
-                                drawerOpen = isOpen,
-                                interactionSource = interactionSource,
-                                onClick = {
-                                    viewModel.setIndex(HOME_INDEX)
-                                    if (destination is Destination.Home) {
-                                        viewModel.navigationManager.reloadHome()
-                                        onClearBackdrop.invoke()
-                                    } else {
-                                        viewModel.navigationManager.goToHome()
-                                    }
-                                },
-                                modifier =
-                                    Modifier
-                                        .ifElse(
-                                            selectedIndex == HOME_INDEX,
-                                            Modifier.focusRequester(focusRequester),
-                                        ),
-                            )
-                        }
-                        itemsIndexed(serviceState.items) { index, it ->
-                            val interactionSource = remember { MutableInteractionSource() }
-                            NavItem(
-                                library = it,
-                                selected = selectedIndex == index,
-                                moreExpanded = moreExpanded,
-                                drawerOpen = isOpen,
-                                interactionSource = interactionSource,
-                                onClick = {
-                                    viewModel.onClickDrawerItem(index, it)
-                                },
-                                modifier =
-                                    Modifier
-                                        .ifElse(
-                                            selectedIndex == index,
-                                            Modifier.focusRequester(focusRequester),
-                                        ),
-                            )
-                        }
-                        if (serviceState.moreItems.isNotEmpty()) {
-                            item {
-                                val index = serviceState.items.size
-                                val interactionSource = remember { MutableInteractionSource() }
-                                NavItem(
-                                    library = NavDrawerItem.More,
-                                    selected = false,
-                                    moreExpanded = moreExpanded,
-                                    drawerOpen = isOpen,
-                                    interactionSource = interactionSource,
-                                    onClick = {
-                                        viewModel.onClickDrawerItem(index, NavDrawerItem.More)
-                                    },
-                                    modifier =
-                                        Modifier
-                                            .ifElse(
-                                                selectedIndex == index,
-                                                Modifier.focusRequester(focusRequester),
-                                            ),
-                                )
-                            }
-                        }
-                        if (moreExpanded) {
-                            itemsIndexed(serviceState.moreItems) { index, it ->
-                                val adjustedIndex =
-                                    remember(serviceState) { (index + serviceState.items.size) }
-                                val interactionSource = remember { MutableInteractionSource() }
-                                NavItem(
-                                    library = it,
-                                    selected = selectedIndex == adjustedIndex,
-                                    moreExpanded = moreExpanded,
-                                    drawerOpen = isOpen,
-                                    onClick = {
-                                        viewModel.onClickDrawerItem(
-                                            adjustedIndex,
-                                            it,
-                                        )
-                                    },
-                                    containerColor =
-                                        if (isOpen) {
-                                            MaterialTheme.colorScheme.surface.copy(alpha = .5f)
-                                        } else {
-                                            Color.Unspecified
-                                        },
-                                    interactionSource = interactionSource,
-                                    modifier =
-                                        Modifier
-                                            .ifElse(
-                                                selectedIndex == adjustedIndex,
-                                                Modifier.focusRequester(focusRequester),
-                                            ),
-                                )
-                            }
-                        }
-                        item {
-                            val interactionSource = remember { MutableInteractionSource() }
-                            IconNavItem(
-                                text = stringResource(R.string.settings),
-                                icon = Icons.Default.Settings,
-                                selected = false,
-                                drawerOpen = isOpen,
-                                interactionSource = interactionSource,
-                                onClick = {
-                                    viewModel.navigationManager.navigateTo(
-                                        Destination.Settings(
-                                            PreferenceScreenOption.BASIC,
-                                        ),
-                                    )
-                                },
-                                modifier = Modifier,
-                            )
-                        }
-                    }
+    // Pages browsed from the top bar show it; title pages and the rest open full width without it
+    val navDestinations =
+        remember(serviceState) {
+            (serviceState.items + serviceState.moreItems).mapNotNull {
+                when (it) {
+                    is ServerNavDrawerItem -> it.destination
+                    NavDrawerItem.Favorites -> Destination.Favorites
+                    NavDrawerItem.MyLibrary -> Destination.MyLibrary
+                    else -> null
                 }
             }
-        },
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            // Drawer content
-            DestinationContent(
-                destination = destination,
-                preferences = preferences,
-                onClearBackdrop = onClearBackdrop,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        // The rail opens over the content: nothing moves
-                        .padding(start = closedDrawerWidth + 8.dp, end = 16.dp),
+        }
+    val showTopBar =
+        destination is Destination.Home ||
+            destination is Destination.Search ||
+            destination == Destination.Favorites ||
+            destination == Destination.MyLibrary ||
+            destination in navDestinations
+    var topBarHasFocus by remember { mutableStateOf(false) }
+
+    // Back on the home page goes up to the top bar first, a second back quits the app
+    BackHandler(enabled = showTopBar && destination is Destination.Home && !topBarHasFocus) {
+        focusRequester.tryRequestFocus()
+    }
+
+    val selectedKey: Any? =
+        when {
+            destination is Destination.Home -> Destination.Home()
+            destination is Destination.Search -> Destination.Search()
+            selectedIndex >= 0 -> (serviceState.items + serviceState.moreItems).getOrNull(selectedIndex)?.id
+            else -> null
+        }
+    val tabs =
+        buildList {
+            add(
+                searchTab {
+                    viewModel.setIndex(SEARCH_INDEX)
+                    viewModel.navigationManager.navigateToFromDrawer(Destination.Search())
+                },
             )
-            if (preferences.appPreferences.interfacePreferences.showClock) {
-                TimeDisplay()
+            add(
+                TopBarTab(key = Destination.Home(), label = stringResource(R.string.home)) {
+                    viewModel.setIndex(HOME_INDEX)
+                    if (destination is Destination.Home) {
+                        viewModel.navigationManager.reloadHome()
+                        onClearBackdrop.invoke()
+                    } else {
+                        viewModel.navigationManager.goToHome()
+                    }
+                },
+            )
+            // "My library" gathers everything, so it closes the group on the right, after the libraries (Movies,
+            // Series…) and "More". Each item keeps its index in the drawer list, which the clicks use.
+            val (myLibrary, libraries) = serviceState.items.withIndex().partition { it.value is NavDrawerItem.MyLibrary }
+            libraries.forEach { (index, item) ->
+                add(TopBarTab(key = item.id, label = item.name(context)) { viewModel.onClickDrawerItem(index, item) })
             }
+            if (serviceState.moreItems.isNotEmpty()) {
+                add(
+                    TopBarTab(key = NavDrawerItem.More.id, label = NavDrawerItem.More.name(context)) {
+                        viewModel.navigationManager.navigateToFromDrawer(Destination.MyLibrary)
+                    },
+                )
+            }
+            myLibrary.forEach { (index, item) ->
+                add(TopBarTab(key = item.id, label = item.name(context)) { viewModel.onClickDrawerItem(index, item) })
+            }
+            if (serviceState.nowPlayingEnabled) {
+                add(
+                    nowPlayingTab {
+                        viewModel.setIndex(NOW_PLAYING_INDEX)
+                        viewModel.navigationManager.navigateTo(Destination.NowPlaying)
+                    },
+                )
+            }
+        }
+    val userImageUrl = remember(user) { viewModel.getUserImage(user) }
+
+    Column(modifier = modifier) {
+        if (showTopBar) {
+            TopBar(
+                tabs = tabs,
+                selectedKey = selectedKey,
+                user = user,
+                userImageUrl = userImageUrl,
+                showClock = preferences.appPreferences.interfacePreferences.showClock,
+                onClickAvatar = {
+                    viewModel.navigationManager.navigateTo(Destination.Settings(PreferenceScreenOption.BASIC))
+                },
+                selectedFocusRequester = focusRequester,
+                modifier = Modifier.onFocusChanged { topBarHasFocus = it.hasFocus },
+            )
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
+            CompositionLocalProvider(LocalTopBarHeight provides if (showTopBar) TopBarDefaults.Height else 0.dp) {
+                DestinationContent(
+                    destination = destination,
+                    preferences = preferences,
+                    onClearBackdrop = onClearBackdrop,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(start = PageSideMargin, end = PageEndMargin),
+                )
+            }
+            // Title pages have no clock, to keep them uncluttered: the top bar shows it on browsing pages
         }
     }
 }
 
-@Composable
-fun NavigationDrawerScope.ProfileIcon(
-    user: JellyfinUser,
-    imageUrl: String?,
-    serverName: String,
-    drawerOpen: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-) {
-    NavigationDrawerItem(
-        modifier = modifier,
-        selected = false,
-        onClick = onClick,
-        leadingContent = {
-            UserIconCardImage(
-                id = user.id,
-                name = user.name,
-                imageUrl = imageUrl,
-                alpha = if (drawerOpen) 1f else .5f,
-                modifier = Modifier.size(DrawerIconSize),
-            )
-        },
-        supportingContent = {
-            Text(
-                text = serverName,
-                maxLines = 1,
-            )
-        },
-        interactionSource = interactionSource,
-    ) {
-        Text(
-            modifier = Modifier,
-            text = user.name ?: user.id.toString(),
-            maxLines = 1,
-        )
-    }
-}
+/** Space between the screen edge and the pages */
+val PageSideMargin = 48.dp
 
-@Composable
-fun NavigationDrawerScope.IconNavItem(
-    text: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    selected: Boolean,
-    drawerOpen: Boolean,
-    modifier: Modifier = Modifier,
-    subtext: String? = null,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-) {
-    val focused by interactionSource.collectIsFocusedAsState()
-    NavigationDrawerItem(
-        modifier = modifier,
-        selected = false,
-        onClick = onClick,
-        colors = jvNavItemColors(Color.Transparent),
-        leadingContent = {
-            val color = navItemColor(selected, focused, drawerOpen)
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(DrawerIconSize),
-            )
-        },
-        supportingContent =
-            subtext?.let {
-                {
-                    Text(
-                        text = it,
-                        maxLines = 1,
-                    )
-                }
-            },
-        interactionSource = interactionSource,
-    ) {
-        Text(
-            modifier = Modifier,
-            text = text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+/** Space between the pages and the screen's right edge */
+val PageEndMargin = 16.dp
 
 @Composable
 fun NavigationDrawerScope.NavItem(

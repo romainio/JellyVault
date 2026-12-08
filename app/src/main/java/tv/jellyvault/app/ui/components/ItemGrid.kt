@@ -206,7 +206,7 @@ fun ItemGrid(
         DataLoadingState.Loading,
         DataLoadingState.Pending,
         -> {
-            LoadingPage(modifier)
+            LoadingPage(modifier, skeleton = LoadingSkeleton.GRID)
         }
 
         is DataLoadingState.Success<List<BaseItem?>> -> {

@@ -99,4 +99,41 @@ class JvCardFocusTest {
         rule.waitForIdle()
         rule.onNodeWithTag("tv_1_1").assertIsFocused()
     }
+
+    @Test
+    fun down_from_a_focused_jv_card_in_lazy_rows_goes_to_the_next_row() {
+        rule.setContent {
+            androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(3) { row ->
+                    Column {
+                        androidx.tv.material3.Text("Row $row", modifier = Modifier.padding(bottom = 8.dp))
+                        androidx.compose.foundation.lazy.LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            contentPadding =
+                                androidx.compose.foundation.layout
+                                    .PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            items(8) { col ->
+                                val source = remember { MutableInteractionSource() }
+                                JvCard(
+                                    onClick = {},
+                                    onLongClick = {},
+                                    interactionSource = source,
+                                    modifier = Modifier.size(116.dp, 172.dp).testTag("jv_${row}_$col"),
+                                ) {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithTag("jv_0_1").requestFocus()
+        rule.waitForIdle()
+        rule.onNodeWithTag("jv_0_1").performKeyInput { pressKey(Key.DirectionDown) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("jv_1_1").assertIsFocused()
+        rule.onNodeWithTag("jv_1_1").performKeyInput { pressKey(Key.DirectionRight) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("jv_1_2").assertIsFocused()
+    }
 }

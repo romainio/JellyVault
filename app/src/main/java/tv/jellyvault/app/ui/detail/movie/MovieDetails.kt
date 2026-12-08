@@ -1,12 +1,16 @@
 package tv.jellyvault.app.ui.detail.movie
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -20,15 +24,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaSourceInfo
@@ -56,6 +65,7 @@ import tv.jellyvault.app.ui.components.ErrorMessage
 import tv.jellyvault.app.ui.components.ExpandablePlayButtons
 import tv.jellyvault.app.ui.components.HeaderUtils
 import tv.jellyvault.app.ui.components.LoadingPage
+import tv.jellyvault.app.ui.components.LoadingSkeleton
 import tv.jellyvault.app.ui.components.Optional
 import tv.jellyvault.app.ui.components.PersonContextActions
 import tv.jellyvault.app.ui.components.rememberBackAction
@@ -73,6 +83,8 @@ import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.nav.DimBackdrop
 import tv.jellyvault.app.ui.nav.isScrolledToRows
 import tv.jellyvault.app.ui.rememberInt
+import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvShapes
 import tv.jellyvault.app.util.DataLoadingState
 import tv.jellyvault.app.util.ExceptionHandler
 import java.util.UUID
@@ -146,7 +158,7 @@ fun MovieDetails(
         DataLoadingState.Loading,
         DataLoadingState.Pending,
         -> {
-            LoadingPage(modifier)
+            LoadingPage(modifier, skeleton = LoadingSkeleton.TITLE)
         }
 
         is DataLoadingState.Success -> {
@@ -198,6 +210,7 @@ fun MovieDetails(
                             canRemoveContinueWatching = false,
                             canRemoveNextUp = false,
                             actions = contextActions,
+                            asOptionsSheet = true,
                         )
                 },
                 watchOnClick = {
@@ -409,9 +422,18 @@ fun MovieDetailsContent(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 16.dp)
+                                .padding(bottom = 8.dp)
                                 .focusRequester(focusRequesters[HEADER_ROW]),
                     )
+                    // Where you stopped: a line and an azure meter under the buttons
+                    val runtime = dto.runTimeTicks?.ticks
+                    if (resumePosition > Duration.ZERO && runtime != null && runtime > resumePosition) {
+                        ResumeMeter(
+                            position = resumePosition,
+                            runtime = runtime,
+                            modifier = Modifier.padding(start = 16.dp, bottom = 16.dp),
+                        )
+                    }
                 }
             }
             state.people.takeIf { SHOW_CAST }.orEmpty().letNotEmpty { people ->
@@ -507,3 +529,48 @@ fun MovieDetailsContent(
         }
     }
 }
+
+@Composable
+fun ResumeMeter(
+    position: Duration,
+    runtime: Duration,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.width(310.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.jv_stopped_at, clockText(position)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = JvColors.TextSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.jv_request_time_left, leftText(runtime - position)),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = JvColors.Text,
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(JvShapes.Chip)
+                .background(JvColors.GlassStrong),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth((position / runtime).toFloat().coerceIn(0f, 1f))
+                    .height(3.dp)
+                    .background(JvColors.Accent),
+            )
+        }
+    }
+}
+
+/** 1:13:20 */
+private fun clockText(d: Duration): String =
+    d.toComponents { h, m, s, _ -> "$h:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}" }
+
+/** 1 h 33 / 12 min */
+private fun leftText(d: Duration): String =
+    d.toComponents { h, m, _, _ -> if (h > 0) "$h h ${m.toString().padStart(2, '0')}" else "${maxOf(m, 1)} min" }

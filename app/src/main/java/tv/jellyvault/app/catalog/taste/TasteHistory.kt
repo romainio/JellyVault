@@ -5,7 +5,8 @@ import tv.jellyvault.app.catalog.key
 import tv.jellyvault.app.catalog.library.TmdbKey
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
-import kotlin.math.pow
+import java.time.LocalDateTime
+import kotlin.random.Random
 
 /**
  * A title the user played, most recently played first in the list that carries it
@@ -13,6 +14,8 @@ import kotlin.math.pow
 data class PlayedTitle(
     val key: TmdbKey,
     val title: String,
+    /** When Jellyfin says it was last played, null when unknown */
+    val playedAt: LocalDateTime? = null,
 )
 
 /**
@@ -25,6 +28,13 @@ data class TasteHistory(
     val negative: List<TasteSeed> = emptyList(),
     /** Titles rated 8 or more, for the genre affinity of the home styles */
     val liked: List<TmdbItem> = emptyList(),
+    /**
+     * The titles a "because you watched X" row may be about, best first: what was played lately (real Jellyfin dates),
+     * then the best rated titles, taking turns among equal ratings, then older plays
+     */
+    val rowSeeds: List<TasteSeed> = seeds,
+    /** How many of [rowSeeds], from the start, were played lately: the ratings go right after them */
+    val recentPlays: Int = 0,
 )
 
 const val MAX_TASTE_SEEDS = 16
@@ -36,22 +46,28 @@ private const val DISLIKED_MAX_RATING = 5.0
 private const val RATING_SEED_SCALE = 1.5
 
 /**
- * Add the account's ratings ([ratings] most recent first) to a Jellyfin history: titles rated 8 or more become
- * seeds weighted by the rating and its recency, titles rated 5 or less become negative seeds, and every rated
- * title counts as watched. A title in both keeps its heavier weight.
+ * Add the account's ratings to a Jellyfin history: titles rated 8 or more become seeds weighted by the rating,
+ * titles rated 5 or less become negative seeds, and every rated title counts as watched. A title in both keeps its
+ * heavier weight.
+ *
+ * The order of [ratings] says nothing about taste: after a bulk IMDb import it is the import order, not when the
+ * user rated. So equal ratings take turns instead, shuffled by [rotation] (e.g. [tv.jellyvault.app.catalog.shelves.ShelfPeriod.seed]):
+ * the same all along one period, different in the next one.
  */
 fun TasteHistory.withRatings(
     ratings: List<SavedRating>,
     mediaType: TmdbMediaType,
     maxSeeds: Int = MAX_TASTE_SEEDS,
+    rotation: Long = 0,
 ): TasteHistory {
     val mine = ratings.filter { it.item.mediaType == mediaType }.distinctBy { it.item.key }
     if (mine.isEmpty()) return this
     val liked = mine.filter { it.rating >= LIKED_MIN_RATING }
+    // Stable sort: the shuffle decides the order among equal ratings only
+    val inTurn = liked.shuffled(Random(rotation)).sortedByDescending { it.rating }
     val fromRatings =
-        liked.mapIndexed { index, r ->
-            val weight = (r.rating - 7) / 3 * RATING_SEED_SCALE * RECENCY_DECAY.pow(index)
-            TasteSeed(r.item.key, r.item.title, weight)
+        inTurn.map { r ->
+            TasteSeed(r.item.key, r.item.title, (r.rating - 7) / 3 * RATING_SEED_SCALE)
         }
     val merged =
         (seeds + fromRatings)
@@ -68,6 +84,7 @@ fun TasteHistory.withRatings(
         watched = watched + mine.map { it.item.key },
         negative = disliked,
         liked = liked.map { it.item },
+        rowSeeds = (rowSeeds.take(recentPlays) + fromRatings + rowSeeds.drop(recentPlays)).distinctBy { it.key },
     )
 }
 
@@ -78,20 +95,29 @@ private const val FAVORITE_BOOST = 1.6
 /** A favorite that was never played counts less than anything recently watched: favorites can be a watchlist */
 private const val UNPLAYED_FAVORITE_WEIGHT = 0.5
 
+/**
+ * @param recentSince plays from this date on lead the "because you watched" rows; null when no play counts as recent
+ */
 fun buildTasteHistory(
     playedNewestFirst: List<PlayedTitle>,
     favorites: Set<TmdbKey>,
     maxSeeds: Int,
     favoriteTitles: Map<TmdbKey, String> = emptyMap(),
+    recentSince: LocalDateTime? = null,
 ): TasteHistory {
     var weight = 1.0
     val seeds = mutableListOf<TasteSeed>()
     // The same title in two libraries, or watched twice, is one seed
-    playedNewestFirst.distinctBy { it.key }.forEach { played ->
+    val distinct = playedNewestFirst.distinctBy { it.key }
+    distinct.forEach { played ->
         val boost = if (played.key in favorites) FAVORITE_BOOST else 1.0
         seeds += TasteSeed(played.key, played.title, weight * boost)
         weight *= RECENCY_DECAY
     }
+    // Played titles only: a favorite never played may be a watchlist entry, not something the user saw
+    val played = seeds.toList()
+    val recentPlays =
+        if (recentSince == null) 0 else distinct.takeWhile { it.playedAt != null && it.playedAt >= recentSince }.size
     val playedKeys = playedNewestFirst.map { it.key }.toSet()
     favorites.filter { it !in playedKeys }.forEach {
         seeds += TasteSeed(it, favoriteTitles[it] ?: "", UNPLAYED_FAVORITE_WEIGHT)
@@ -99,5 +125,7 @@ fun buildTasteHistory(
     return TasteHistory(
         seeds = seeds.sortedByDescending { it.weight }.take(maxSeeds),
         watched = playedKeys + favorites,
+        rowSeeds = played,
+        recentPlays = recentPlays,
     )
 }

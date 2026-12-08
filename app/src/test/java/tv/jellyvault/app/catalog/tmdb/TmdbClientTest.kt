@@ -187,6 +187,66 @@ class TmdbClientTest {
         }
 
     @Test
+    fun a_seed_profile_reads_genres_keywords_saga_directors_and_similar_titles_in_one_request() =
+        runTest(testDispatcher) {
+            val movie =
+                """
+                {"id":272,"genres":[{"id":28,"name":"Action"},{"id":80,"name":"Crime"}],
+                 "belongs_to_collection":{"id":263,"name":"The Dark Knight Collection"},
+                 "keywords":{"keywords":[{"id":849,"name":"dc comics"},{"id":9715,"name":"superhero"}]},
+                 "credits":{"cast":[{"name":"Christian Bale","character":"Bruce Wayne"}],
+                            "crew":[{"id":525,"name":"Christopher Nolan","job":"Director"},{"id":1,"name":"Someone","job":"Writer"}]},
+                 "similar":{"page":1,"total_pages":1,"results":[
+                   {"id":155,"title":"The Dark Knight","poster_path":"/p.jpg","vote_average":8.5,"vote_count":30000,"release_date":"2008-07-16"}]}}
+                """.trimIndent()
+            val series =
+                """
+                {"id":1396,"genres":[{"id":18,"name":"Drame"}],"created_by":[{"id":66633,"name":"Vince Gilligan"}],
+                 "keywords":{"results":[{"id":15483,"name":"drug dealer"}]},"similar":{"results":[]}}
+                """.trimIndent()
+            val fake = FakeTmdb(mapOf("/3/movie/272" to (200 to movie), "/3/tv/1396" to (200 to series)))
+            val client = client(fake)
+            val profile = client.seedProfile(TmdbMediaType.MOVIE, 272)
+            assertEquals(listOf(28, 80), profile.genreIds)
+            assertEquals(listOf(849, 9715), profile.keywordIds)
+            assertEquals(263, profile.collectionId)
+            assertEquals(listOf(525), profile.makerIds)
+            assertEquals(listOf(155), profile.similar.map { it.tmdbId })
+            assertEquals(
+                "keywords,similar,credits",
+                fake.requests
+                    .single()
+                    .url
+                    .queryParameter("append_to_response"),
+            )
+            client.seedProfile(TmdbMediaType.MOVIE, 272)
+            assertEquals(1, fake.requests.size)
+            val show = client.seedProfile(TmdbMediaType.TV, 1396)
+            assertEquals(listOf(15483), show.keywordIds)
+            assertEquals(listOf(66633), show.makerIds)
+            assertNull(show.collectionId)
+            // A series names its creators itself: no credits to download
+            assertEquals(
+                "keywords,similar",
+                fake.requests
+                    .last()
+                    .url
+                    .queryParameter("append_to_response"),
+            )
+        }
+
+    @Test
+    fun recommendations_page_one_keeps_its_url_and_page_two_asks_for_it() =
+        runTest(testDispatcher) {
+            val fake = FakeTmdb(mapOf("/3/movie/272/recommendations" to (200 to fixture("trending_movie_week.json"))))
+            val client = client(fake)
+            client.recommendations(TmdbMediaType.MOVIE, 272)
+            client.recommendations(TmdbMediaType.MOVIE, 272, page = 2)
+            assertNull(fake.requests[0].url.queryParameter("page"))
+            assertEquals("2", fake.requests[1].url.queryParameter("page"))
+        }
+
+    @Test
     fun responses_are_cached() =
         runTest(testDispatcher) {
             val fake = FakeTmdb(mapOf("/3/trending/movie/week" to (200 to fixture("trending_movie_week.json"))))

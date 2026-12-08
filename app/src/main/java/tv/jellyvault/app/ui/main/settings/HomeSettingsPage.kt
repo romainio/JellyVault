@@ -255,6 +255,7 @@ fun HomeSettingsPage(
                                 HomeSettingsTmdbList(
                                     onClick = { config -> addRow { viewModel.addCatalogRow(config) } },
                                     modifier = destModifier,
+                                    externalOptions = remember { viewModel.externalRowOptions },
                                 )
                             }
 

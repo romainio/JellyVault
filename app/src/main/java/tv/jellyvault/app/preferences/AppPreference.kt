@@ -76,7 +76,7 @@ sealed interface AppPreference<Pref, T> {
                 },
                 summarizer = { value ->
                     if (value != null) {
-                        JellyVaultApplication.instance.resources.getQuantityString(
+                        resources.getQuantityString(
                             R.plurals.seconds,
                             value.toInt(),
                             value.toInt(),
@@ -105,7 +105,7 @@ sealed interface AppPreference<Pref, T> {
                 },
                 summarizer = { value ->
                     if (value != null) {
-                        JellyVaultApplication.instance.resources.getQuantityString(
+                        resources.getQuantityString(
                             R.plurals.seconds,
                             value.toInt(),
                             value.toInt(),
@@ -127,14 +127,7 @@ sealed interface AppPreference<Pref, T> {
                 setter = { prefs, value ->
                     prefs.updatePlaybackPreferences { controllerTimeoutMs = value }
                 },
-                summarizer = { value ->
-                    value?.let {
-                        JellyVaultApplication.instance.getString(
-                            R.string.decimal_seconds,
-                            value / 1000.0,
-                        )
-                    }
-                },
+                summarizer = { value -> value?.let { secondsSummary(it) } },
             )
 
         val SeekBarSteps =
@@ -190,9 +183,9 @@ sealed interface AppPreference<Pref, T> {
                     if (value != null) {
                         val v = MaxDaysNextUpOptions.getOrNull(value.toInt()) ?: -1
                         if (v == -1) {
-                            JellyVaultApplication.instance.getString(R.string.no_limit)
+                            getString(R.string.no_limit)
                         } else {
-                            JellyVaultApplication.instance.resources.getQuantityString(
+                            resources.getQuantityString(
                                 R.plurals.days,
                                 v,
                                 v.toString(),
@@ -281,7 +274,7 @@ sealed interface AppPreference<Pref, T> {
                 },
                 summarizer = { value ->
                     if (value == 0L) {
-                        JellyVaultApplication.instance.getString(R.string.disabled)
+                        getString(R.string.disabled)
                     } else {
                         "${value}s"
                     }
@@ -303,9 +296,9 @@ sealed interface AppPreference<Pref, T> {
                     if (value == null) {
                         ""
                     } else if (value == 0L) {
-                        JellyVaultApplication.instance.getString(R.string.immediate)
+                        getString(R.string.immediate)
                     } else {
-                        JellyVaultApplication.instance.resources.getQuantityString(
+                        resources.getQuantityString(
                             R.plurals.seconds,
                             value.toInt(),
                             value.toInt(),
@@ -331,9 +324,9 @@ sealed interface AppPreference<Pref, T> {
                     if (value == null) {
                         ""
                     } else if (value == 0L) {
-                        JellyVaultApplication.instance.getString(R.string.disabled)
+                        getString(R.string.disabled)
                     } else {
-                        JellyVaultApplication.instance.resources.getQuantityString(
+                        resources.getQuantityString(
                             R.plurals.hours,
                             value.toInt(),
                             value.toInt(),
@@ -403,19 +396,30 @@ sealed interface AppPreference<Pref, T> {
                 summaryOff = R.string.disabled,
             )
 
+        /**
+         * Stereo sound for TVs without a sound system. Stored in the same `downmix_stereo` field as
+         * the old "Always downmix to stereo" switch, so whatever the user had chosen carries over.
+         * Off by default: people with a receiver or soundbar want their surround untouched.
+         */
         val DownMixStereo =
             AppSwitchPreference<AppPreferences>(
                 title = R.string.downmix_stereo,
                 defaultValue = false,
                 getter = { it.playbackPreferences.overrides.downmixStereo },
+                setter = { prefs, value -> prefs.withStereoSound(value) },
+                summary = R.string.downmix_stereo_summary,
+            )
+
+        /** Night-mode down-mix (only shown, and only used, while stereo sound is on). */
+        val DialogueBoost =
+            AppSwitchPreference<AppPreferences>(
+                title = R.string.dialogue_boost,
+                defaultValue = false,
+                getter = { it.playbackPreferences.overrides.dialogueBoost },
                 setter = { prefs, value ->
-                    if (value) prefs.updateExperimentalPreferences { preferAc3Surround = false }
-                    prefs.updatePlaybackOverrides {
-                        downmixStereo = value
-                    }
+                    prefs.updatePlaybackOverrides { dialogueBoost = value }
                 },
-                summaryOn = R.string.enabled,
-                summaryOff = R.string.disabled,
+                summary = R.string.dialogue_boost_summary,
             )
         val AssSubtitleMode =
             AppChoicePreference<AppPreferences, AssPlaybackMode>(
@@ -1052,6 +1056,20 @@ sealed interface AppPreference<Pref, T> {
                 summary = R.string.tmdb_account_summary,
             )
 
+        /** Optional source of rows (trending, most anticipated): the key is entered and checked in place */
+        val TraktKey =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.trakt_key,
+                summary = R.string.trakt_key_explain,
+            )
+
+        /** Optional source of ratings (IMDb, Rotten Tomatoes...) and of the IMDb Top 250 rows */
+        val MdbListKey =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.mdblist_key,
+                summary = R.string.mdblist_key_explain,
+            )
+
         val ShelfHome =
             AppSwitchPreference<AppPreferences>(
                 title = R.string.shelf_home,
@@ -1142,17 +1160,7 @@ sealed interface AppPreference<Pref, T> {
                         slideshowDuration = value
                     }
                 },
-                summarizer = { value ->
-                    if (value != null) {
-                        val seconds = value / 1000.0
-                        JellyVaultApplication.instance.resources.getString(
-                            R.string.decimal_seconds,
-                            seconds,
-                        )
-                    } else {
-                        null
-                    }
-                },
+                summarizer = { value -> value?.let { secondsSummary(it) } },
             )
 
         val SlideshowPlayVideos =
@@ -1172,11 +1180,21 @@ sealed interface AppPreference<Pref, T> {
                 title = R.string.screensaver_settings,
                 destination = Destination.Settings(PreferenceScreenOption.SCREENSAVER),
             )
+
+        /** The top bar's avatar opens the settings: switching profile lives here */
+        val SwitchProfile =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.jv_switch_profile,
+            )
     }
 }
 
 val basicPreferences =
     listOf(
+        PreferenceGroup(
+            title = R.string.profile,
+            preferences = listOf(AppPreference.SwitchProfile),
+        ),
         PreferenceGroup(
             title = R.string.ui_interface,
             preferences =
@@ -1197,6 +1215,14 @@ val basicPreferences =
                     AppPreference.SkipForward,
                     AppPreference.SkipBack,
                     AppPreference.SkipBackOnResume,
+                    AppPreference.DownMixStereo,
+                ),
+            conditionalPreferences =
+                listOf(
+                    ConditionalPreferences(
+                        { it.playbackPreferences.overrides.downmixStereo },
+                        listOf(AppPreference.DialogueBoost),
+                    ),
                 ),
         ),
         PreferenceGroup(
@@ -1252,7 +1278,6 @@ val basicPreferences =
 private val ExoPlayerSettings =
     listOf(
         AppPreference.FfmpegPreference,
-        AppPreference.DownMixStereo,
         AppPreference.Ac3Supported,
         AppPreference.AssSubtitleMode,
         AppPreference.DirectPlayPgs,
@@ -1312,6 +1337,8 @@ val advancedPreferences =
                         AppPreference.CatalogPopularityPref,
                         AppPreference.ShowContinueWatchingRows,
                         AppPreference.ShowRecentlyAddedRows,
+                        AppPreference.TraktKey,
+                        AppPreference.MdbListKey,
                     ),
             ),
         )
@@ -1553,13 +1580,23 @@ class AppSliderPreference<Pref>(
     override val getter: (prefs: Pref) -> Long,
     override val setter: (prefs: Pref, value: Long) -> Pref,
     @param:StringRes val summary: Int? = null,
-    val summarizer: ((Long?) -> String?)? = null,
+    /** Runs on the screen's context, so the text follows the in-app language (the application's resources may not) */
+    val summarizer: (Context.(Long?) -> String?)? = null,
 ) : AppPreference<Pref, Long> {
     override fun summary(
         context: Context,
         value: Long?,
     ): String? =
-        summarizer?.invoke(value)
+        summarizer?.invoke(context, value)
             ?: summary?.let { context.getString(it) }
             ?: value?.toString()
 }
+
+/** "5 seconds" for whole seconds, "5.25 seconds" otherwise, in the context's language */
+private fun Context.secondsSummary(millis: Long): String =
+    if (millis % 1000 == 0L) {
+        val seconds = (millis / 1000).toInt()
+        resources.getQuantityString(R.plurals.seconds, seconds, seconds)
+    } else {
+        getString(R.string.decimal_seconds, millis / 1000.0)
+    }

@@ -4,6 +4,7 @@ import android.content.res.Resources
 import android.view.KeyEvent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -56,6 +57,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
+import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -268,8 +270,7 @@ fun DialogPopupContent(
     dismissOnClick: Boolean = true,
     elevation: Dp = 8.dp,
 ) {
-    val elevatedContainerColor =
-        MaterialTheme.colorScheme.surfaceVariant
+    // A glass panel: dark translucent ground, a lighter edge, rows that turn white when focused
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier =
@@ -278,7 +279,8 @@ fun DialogPopupContent(
                 .graphicsLayer {
                     this.clip = true
                     this.shape = JvShapes.Dialog
-                }.drawBehind { drawRect(color = elevatedContainerColor) }
+                }.drawBehind { drawRect(color = JvDialogColors.Container) }
+                .border(1.dp, JvColors.Glass, JvShapes.Dialog)
                 .padding(PaddingValues(24.dp)),
     ) {
         Text(
@@ -303,6 +305,7 @@ fun DialogPopupContent(
                         val interactionSource = remember { MutableInteractionSource() }
                         val focused by interactionSource.collectIsFocusedAsState()
                         ListItem(
+                            shape = ListItemDefaults.shape(JvShapes.Button),
                             selected = item.selected,
                             enabled = !waiting && item.enabled,
                             onClick = {
@@ -393,7 +396,7 @@ fun ScrollableDialog(
                     .focusable()
                     .shadow(elevation = 8.dp, shape = JvShapes.Dialog)
                     .background(
-                        MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                        JvDialogColors.Container,
                         shape = JvShapes.Dialog,
                     ).onKeyEvent {
                         if (it.type == KeyEventType.KeyUp) {
@@ -432,7 +435,7 @@ fun BasicDialog(
                 Modifier
                     .shadow(elevation = elevation, shape = JvShapes.Dialog)
                     .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
+                        JvDialogColors.Container,
                         shape = JvShapes.Dialog,
                     ),
         ) {
@@ -726,4 +729,9 @@ fun chooseStream(
                 )
             },
     )
+}
+
+/** Dialogs and menus of the Minuit design: a dark glass panel */
+object JvDialogColors {
+    val Container = JvColors.Surface.copy(alpha = 0.96f)
 }

@@ -26,4 +26,8 @@ class UserPreferencesService
             }
 
         suspend fun getCurrent(): UserPreferences = flow.first()
+
+        /** Saves a change to the app preferences and returns the stored result. */
+        suspend fun updateAppPreferences(transform: (AppPreferences) -> AppPreferences): AppPreferences =
+            preferencesDataStore.updateData { transform(it) }
     }

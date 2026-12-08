@@ -109,6 +109,7 @@ internal data class TmdbRawCountry(
 
 @Serializable
 internal data class TmdbRawCreator(
+    val id: Int = 0,
     val name: String = "",
 )
 

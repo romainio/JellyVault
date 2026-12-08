@@ -35,8 +35,6 @@
     <string name="save">儲存</string>
     <string name="search">搜尋</string>
     <string name="searching">搜尋中…</string>
-    <string name="select_server">選擇伺服器</string>
-    <string name="select_user">選擇使用者</string>
     <string name="show_debug_info">顯示偵錯資訊</string>
     <string name="show">顯示</string>
     <string name="shuffle">隨機播放</string>
@@ -139,8 +137,6 @@
     <string name="about">關於</string>
     <string name="active_recordings">正在錄製</string>
     <string name="add_favorite">加入我的最愛</string>
-    <string name="add_server">新增伺服器</string>
-    <string name="add_user">新增使用者</string>
     <string name="audio">音訊</string>
     <string name="birthplace">出生地</string>
     <string name="bitrate">位元率</string>
@@ -451,7 +447,6 @@
     <string name="volume_medium">中等音量</string>
     <string name="volume_high">大音量</string>
     <string name="volume_full">最大音量</string>
-    <string name="purple">紫色</string>
     <string name="orange">橘色</string>
     <string name="bold_blue">深藍色</string>
     <string name="black">黑色</string>

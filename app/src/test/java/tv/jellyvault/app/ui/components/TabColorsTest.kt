@@ -15,14 +15,14 @@ class TabColorsTest {
     ) = tabColors(selected, focused, text, secondary, night)
 
     @Test
-    fun active_tab_is_a_white_pill() {
-        assertEquals(text to night, colors(selected = true, focused = false))
+    fun focused_tab_is_white_whether_current_or_not() {
         assertEquals(text to night, colors(selected = true, focused = true))
+        assertEquals(text to night, colors(selected = false, focused = true))
     }
 
     @Test
-    fun focused_tab_is_glass_and_resting_tab_is_plain() {
-        assertEquals(text.copy(alpha = 0.14f) to text, colors(selected = false, focused = true))
+    fun current_tab_is_brighter_glass_and_resting_tab_is_plain() {
+        assertEquals(text.copy(alpha = 0.17f) to text, colors(selected = true, focused = false))
         assertEquals(Color.Transparent to secondary, colors(selected = false, focused = false))
     }
 }

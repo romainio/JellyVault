@@ -6,9 +6,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import timber.log.Timber
+import tv.jellyvault.app.catalog.external.ExternalSources
 import tv.jellyvault.app.catalog.library.LibraryIndex
 import tv.jellyvault.app.catalog.library.LibraryItemSource
 import tv.jellyvault.app.catalog.library.TmdbKey
+import tv.jellyvault.app.catalog.mdblist.MdbListRow
 import tv.jellyvault.app.catalog.shelves.Shelf
 import tv.jellyvault.app.catalog.tmdb.TmdbClient
 import tv.jellyvault.app.catalog.tmdb.TmdbDetails
@@ -18,6 +20,7 @@ import tv.jellyvault.app.catalog.tmdb.TmdbListType
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import tv.jellyvault.app.catalog.tmdb.mainstream
 import tv.jellyvault.app.catalog.top10.WeeklyTop10
+import tv.jellyvault.app.catalog.trakt.TraktListKind
 import tv.jellyvault.app.data.model.BaseItem
 import java.time.LocalDate
 import javax.inject.Inject
@@ -35,7 +38,16 @@ class CatalogRepository
         private val source: LibraryItemSource,
         private val weeklyTop10: WeeklyTop10,
         private val seenTitles: SeenTitles,
+        private val external: ExternalSources,
     ) {
+        constructor(
+            tmdb: TmdbClient,
+            libraryIndex: LibraryIndex,
+            source: LibraryItemSource,
+            weeklyTop10: WeeklyTop10,
+            seenTitles: SeenTitles,
+        ) : this(tmdb, libraryIndex, source, weeklyTop10, seenTitles, ExternalSources.NONE)
+
         constructor(
             tmdb: TmdbClient,
             libraryIndex: LibraryIndex,
@@ -44,6 +56,27 @@ class CatalogRepository
         ) : this(tmdb, libraryIndex, source, weeklyTop10, SeenTitles { emptySet() })
 
         val isConfigured: Boolean get() = tmdb.isConfigured
+
+        /** A Trakt Client ID is set (Settings › Catalog): the Trakt rows can show */
+        val traktEnabled: Boolean get() = isConfigured && external.traktEnabled
+
+        /** An MDBList key is set: the IMDb chart rows can show */
+        val mdbListEnabled: Boolean get() = isConfigured && external.mdbListEnabled
+
+        /**
+         * A Trakt list as catalog cards, empty without a Trakt key. Trending and popular lose the obscure foreign titles
+         * like TMDB's trending; anticipated titles are not out yet, so they keep their few votes.
+         */
+        suspend fun traktRow(
+            kind: TraktListKind,
+            mediaType: TmdbMediaType,
+        ): List<MediaCard> {
+            val items = external.traktTitles(kind, mediaType).withinCatalogFilter()
+            return toCards(if (kind == TraktListKind.ANTICIPATED) items else items.mainstream())
+        }
+
+        /** An IMDb chart from MDBList as catalog cards, in rank order; empty without an MDBList key */
+        suspend fun mdbListRow(list: MdbListRow): List<MediaCard> = toCards(external.mdbListTitles(list).withinCatalogFilter())
 
         /**
          * This week's trending titles for a French viewer, two TMDB pages (about 40 titles) without the obscure
@@ -263,7 +296,7 @@ class CatalogRepository
             return coroutineScope {
                 weeklyTop10
                     .titles()
-                    .mapIndexed { index, title ->
+                    .map { title ->
                         async {
                             val match =
                                 semaphore.withPermit {
@@ -276,8 +309,8 @@ class CatalogRepository
                                         null
                                     }
                                 }
-                            // Rank from the list, even when an earlier title had no match
-                            match?.copy(title = "${index + 1}. ${match.title}")
+                            // The rank is drawn as the big Top 10 numeral beside the card, not written in the title
+                            match
                         }
                     }.mapNotNull { it.await() }
             }

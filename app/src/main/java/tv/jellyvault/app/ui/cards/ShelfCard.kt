@@ -36,8 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Glow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -52,11 +50,12 @@ import tv.jellyvault.app.ui.components.EpisodeName
 import tv.jellyvault.app.ui.components.QuickDetails
 import tv.jellyvault.app.ui.components.rememberLogoUrl
 import tv.jellyvault.app.ui.isNotNullOrBlank
-import tv.jellyvault.app.ui.theme.jv.JvCardDefaults
+import tv.jellyvault.app.ui.theme.jv.JvCard
 import tv.jellyvault.app.ui.theme.jv.JvMotion
 import tv.jellyvault.app.ui.theme.jv.JvShapes
 import tv.jellyvault.app.ui.theme.jv.jvMillis
 import tv.jellyvault.app.ui.theme.jv.rememberAnimatorScale
+import tv.jellyvault.app.ui.theme.jv.shimmer
 
 /** Sizes of the modern home rows: posters at rest, the focused title opens to 16:9 */
 object Shelf {
@@ -126,25 +125,28 @@ fun ShelfCard(
     val logoUrl = rememberLogoUrl(item)
     var wideError by remember(wideUrl) { mutableStateOf(false) }
     var logoError by remember(logoUrl) { mutableStateOf(false) }
+    var posterDone by remember(posterUrl) { mutableStateOf(false) }
     // Load the wide image only once the card has been focused, not for every poster of the page
     var wideRequested by remember(item?.id) { mutableStateOf(false) }
     if (focused) wideRequested = true
 
-    Card(
+    // Same look as a TV Material Card, without recomposing on each frame of its focus animation
+    JvCard(
         onClick = onClick,
         onLongClick = onLongClick,
         interactionSource = source,
         modifier = modifier.size(width, height),
-        scale = CardDefaults.scale(focusedScale = 1f),
-        border = JvCardDefaults.border(JvShapes.Poster),
-        glow = CardDefaults.glow(focusedGlow = Glow(elevationColor = Color.Black.copy(alpha = 0.5f), elevation = 12.dp)),
-        shape = JvCardDefaults.shape(JvShapes.Poster),
+        focusedScale = 1f,
+        focusedGlow = Glow(elevationColor = Color.Black.copy(alpha = 0.5f), elevation = 12.dp),
     ) {
-        Box(Modifier.fillMaxSize()) {
+        // The shimmer shows while the poster is on its way
+        Box(Modifier.fillMaxSize().shimmer(active = posterUrl != null && !posterDone)) {
             AsyncImage(
                 model = posterUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onSuccess = { posterDone = true },
+                onError = { posterDone = true },
                 modifier = Modifier.fillMaxSize(),
             )
             if (wideRequested && wideUrl != null && !wideError) {
@@ -237,10 +239,10 @@ private fun ShelfBadges(
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.padding(6.dp),
+        modifier = modifier.padding(WatchedIconInset),
     ) {
         if (showSeen) {
-            WatchedIcon(Modifier.size(24.dp))
+            WatchedIcon()
         }
         if (cornerText != null) {
             Text(

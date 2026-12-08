@@ -105,6 +105,7 @@ fun TmdbBrowsePage(
     val gridLines = remember(gridItems) { gridItems.chunked(GRID_COLUMNS) }
     val showLogo = preferences.appPreferences.interfacePreferences.showLogos
     HomePageContent(
+        rowsToScreenEdges = true,
         homeRows = rows,
         position = position,
         onFocusPosition = {
@@ -160,7 +161,7 @@ fun TmdbBrowsePage(
                             )
                         }
                     }
-                    itemsIndexed(gridLines, key = { index, _ -> "grid_$index" }) { lineIndex, line ->
+                    itemsIndexed(gridLines, key = { index, _ -> "grid_$index" }, contentType = { _, _ -> "grid_line" }) { lineIndex, line ->
                         // Ask for the next page when this line is on screen, again whenever a page arrives
                         // (a page of titles already shown adds no new line)
                         LaunchedEffect(lineIndex, gridItems.size) { grid.onPosition((lineIndex + 1) * GRID_COLUMNS) }

@@ -2,8 +2,6 @@
 <resources>
     <string name="active_recordings">Rregjistrime aktive</string>
     <string name="add_favorite">Shto si të preferuar</string>
-    <string name="add_server">Shto server</string>
-    <string name="add_user">Shto përdorues</string>
     <string name="collection">Koleksion</string>
     <string name="confirm">Konfirmo</string>
     <string name="continue_watching">Vazhdo shikimin</string>

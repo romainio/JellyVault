@@ -64,11 +64,9 @@
     <string name="layout">Διάταξη</string>
     <string name="default_track">Προεπιλογή</string>
     <string name="external_track">Εξωτερικό</string>
-    <string name="add_user">Προσθήκη χρήστη</string>
     <string name="cancel">Ακύρωση</string>
     <string name="chapters">Κεφάλαια</string>
     <string name="choose_stream">Διάλεξε %1$s</string>
-    <string name="add_server">Προσθήκη διακομιστή</string>
     <string name="cancel_recording">Ακύρωση καταγραφής</string>
     <string name="cancel_series_recording">Ακύρωση καταγραφής σειράς</string>
     <string name="clear_image_cache">Καθαρισμός μνήμης εικόνας</string>
@@ -130,8 +128,6 @@
     <string name="save">Αποθήκευση</string>
     <string name="search">Αναζήτηση</string>
     <string name="searching">Αναζήτηση…</string>
-    <string name="select_server">Επιλογή διακομιστή</string>
-    <string name="select_user">Επιλογή χρήστη</string>
     <string name="show_debug_info">Εμφάνιση πληροφοριών εντοπισμού σφαλμάτων</string>
     <string name="show_next_up_when">Εμφάνιση επόμενου</string>
     <string name="show">Εμφάνιση</string>
@@ -328,7 +324,6 @@
     <string name="volume_medium">Μεσαίο</string>
     <string name="volume_high">Υψηλό</string>
     <string name="volume_full">Τέρμα</string>
-    <string name="purple">Μωβ</string>
     <string name="orange">Πορτοκαλί</string>
     <string name="black">Μαύρο</string>
     <string name="skip_ignore">Αγνόηση</string>

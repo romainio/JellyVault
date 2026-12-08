@@ -1,17 +1,9 @@
 package tv.jellyvault.app.ui.setup
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -20,21 +12,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import org.jellyfin.sdk.model.api.PublicSystemInfo
 import tv.jellyvault.app.R
 import tv.jellyvault.app.data.model.JellyfinServer
-import tv.jellyvault.app.ui.Cards
 import tv.jellyvault.app.ui.components.CircularProgress
+import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.profileColor
 import java.util.UUID
 
 sealed interface ServerConnectionStatus {
@@ -92,223 +80,81 @@ fun rememberIdColor(
     }
 
 /**
- * Server icon card component - displays a circular card with server name/letter
+ * A server tile, like a profile tile: its colour and initial, a warning when it cannot be reached, a spinner while testing
  */
 @Composable
 fun ServerIconCard(
     server: JellyfinServer,
     serverVersionSupported: ServerVersionSupported,
     connectionStatus: ServerConnectionStatus,
-    isCurrentServer: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    tileModifier: Modifier = Modifier,
     allowDelete: Boolean = false,
+    lightState: RoomLightState? = null,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-
-    // Generate unique color for this server
-    val serverColor = rememberIdColor(server.id)
-
-    // Card dimensions - circular card
-    val cardSize = Cards.serverUserCircle
-
     val displayText =
         remember(server) {
-            (server.name ?: server.url.replace(Regex("^https?://"), ""))
+            (server.name ?: serverHost(server.url))
                 .firstOrNull()
                 ?.uppercase()
                 ?: "?"
         }
-
-    Column(
+    ColorProfileTile(
+        label = server.name?.ifBlank { null } ?: serverHost(server.url),
+        color = profileColor(server.id),
+        onClick = onClick,
+        onLongClick = if (allowDelete) onLongClick else null,
+        lightState = lightState,
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        tileModifier = tileModifier,
     ) {
-        // Circular card with colored background
-        Surface(
-            onClick = onClick,
-            onLongClick = if (allowDelete) onLongClick else null,
-            interactionSource = interactionSource,
-            modifier = Modifier.size(cardSize),
-            shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
-            colors =
-                ClickableSurfaceDefaults.colors(
-                    containerColor =
-                        if (isCurrentServer) {
-                            serverColor.copy(alpha = 0.7f)
-                        } else {
-                            serverColor.copy(alpha = 0.5f)
-                        },
-                    focusedContainerColor =
-                        if (isCurrentServer) {
-                            serverColor.copy(alpha = 0.9f)
-                        } else {
-                            serverColor.copy(alpha = 0.7f)
-                        },
-                ),
-            border =
-                ClickableSurfaceDefaults.border(
-                    focusedBorder =
-                        Border(
-                            border =
-                                BorderStroke(
-                                    width = 3.dp,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                            shape = CircleShape,
-                        ),
-                ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.2f),
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Show connection status indicator or server name/letter
-                when {
-                    connectionStatus is ServerConnectionStatus.Error || serverVersionSupported != ServerVersionSupported.SUPPORTED -> {
-                        // Show warning icon with server letter below
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Warning,
-                                contentDescription = (connectionStatus as? ServerConnectionStatus.Error)?.message,
-                                tint = MaterialTheme.colorScheme.errorContainer,
-                                modifier = Modifier.size(cardSize * 0.3f),
-                            )
-                            Text(
-                                text = displayText,
-                                style =
-                                    MaterialTheme.typography.titleLarge.copy(
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
+        when {
+            // Testing the connection: its version is not known yet either, so this comes before the warning
+            connectionStatus == ServerConnectionStatus.Pending -> {
+                CircularProgress(modifier = Modifier.size(40.dp))
+            }
 
-                    connectionStatus is ServerConnectionStatus.Success -> {
-                        // Show server name/letter
-
-                        Text(
-                            text = displayText,
-                            style =
-                                MaterialTheme.typography.displayLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-
-                    connectionStatus == ServerConnectionStatus.Pending -> {
-                        CircularProgress(
-                            modifier = Modifier.size(cardSize * 0.4f),
-                        )
-                    }
+            connectionStatus is ServerConnectionStatus.Error || serverVersionSupported != ServerVersionSupported.SUPPORTED -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = (connectionStatus as? ServerConnectionStatus.Error)?.message,
+                        tint = JvColors.Error,
+                        modifier = Modifier.size(32.dp),
+                    )
+                    Text(
+                        text = displayText,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = JvColors.Text,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
-        }
 
-        // Server name below the card
-        Text(
-            text = server.name?.ifBlank { null } ?: server.url,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier =
-                Modifier
-                    .width(cardSize)
-                    .padding(horizontal = 4.dp),
-        )
+            connectionStatus is ServerConnectionStatus.Success -> {
+                TileInitial(displayText)
+            }
+        }
     }
 }
 
 /**
- * Add Server card component - displays a + icon in a circle
+ * The glass "Add" tile of the server picker
  */
 @Composable
 fun AddServerCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-
-    // Use a neutral gray color for the add server card
-    val addServerColor = MaterialTheme.colorScheme.surfaceVariant
-
-    // Card dimensions - circular card (same as server cards)
-    val cardSize = Cards.height2x3 * 0.75f // ~120dp
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        // Circular card with colored background
-        Surface(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            modifier =
-                Modifier
-                    .size(cardSize)
-                    .testTag("add_server"),
-            shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
-            colors =
-                ClickableSurfaceDefaults.colors(
-                    containerColor = addServerColor.copy(alpha = 0.4f),
-                    focusedContainerColor = addServerColor.copy(alpha = 0.6f),
-                ),
-            border =
-                ClickableSurfaceDefaults.border(
-                    focusedBorder =
-                        Border(
-                            border =
-                                BorderStroke(
-                                    width = 3.dp,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                            shape = CircleShape,
-                        ),
-                ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.2f),
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.add_server),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(cardSize * 0.4f), // Size of the + icon
-                )
-            }
-        }
-
-        // "Add Server" text below the card
-        Text(
-            text = stringResource(R.string.add_server),
-            style =
-                MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                ),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier =
-                Modifier
-                    .width(cardSize)
-                    .padding(horizontal = 4.dp),
-        )
-    }
-}
+    lightState: RoomLightState? = null,
+) = AddProfileTile(
+    label = stringResource(R.string.jv_add),
+    onClick = onClick,
+    lightState = lightState,
+    modifier = modifier,
+    tileModifier = Modifier.testTag("add_server"),
+)

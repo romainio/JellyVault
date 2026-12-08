@@ -2,8 +2,6 @@
 <resources>
     <string name="about">Despre</string>
     <string name="add_favorite">Favorit</string>
-    <string name="add_server">Adaugă server</string>
-    <string name="add_user">Adaugă utilizator</string>
     <string name="audio">Audio</string>
     <string name="birthplace">Locul nașterii</string>
     <string name="born">Născut</string>
@@ -150,7 +148,6 @@
     <string name="volume_medium">Mediu</string>
     <string name="volume_high">Ridicat</string>
     <string name="volume_full">Maxim</string>
-    <string name="purple">Violet</string>
     <string name="orange">Portocaliu</string>
     <string name="white">Alb</string>
     <string name="light_gray">Gri deschis</string>
@@ -190,8 +187,6 @@
     <string name="searching">Se caută…</string>
     <string name="voice_search">Căutare vocală</string>
     <string name="processing">Se procesează</string>
-    <string name="select_server">Alege server</string>
-    <string name="select_user">Alege utilizator</string>
     <string name="skip">Sări peste</string>
     <string name="retry">Reîncearcă</string>
     <string name="show">Arată</string>

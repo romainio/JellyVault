@@ -3,8 +3,6 @@
     <string name="about">Rakenduse teave</string>
     <string name="active_recordings">Aktiivsed salvestused</string>
     <string name="add_favorite">Lemmik</string>
-    <string name="add_server">Lisa server</string>
-    <string name="add_user">Lisa kasutaja</string>
     <string name="audio">Heli</string>
     <string name="birthplace">Sünnikoht</string>
     <string name="bitrate">Bitikiirus</string>
@@ -97,8 +95,6 @@
     <string name="search_and_download"><![CDATA[Otsi ja laadi alla]]></string>
     <string name="search">Otsi</string>
     <string name="searching">Otsin…</string>
-    <string name="select_server">Vali server</string>
-    <string name="select_user">Vali kasutaja</string>
     <string name="show_debug_info">Näita silumisteavet</string>
     <string name="show_next_up_when">Näita järgmiseks esitatavat</string>
     <string name="show">Näita</string>
@@ -464,7 +460,6 @@
         <item quantity="one">%s minut</item>
         <item quantity="other">%s minutit</item>
     </plurals>
-    <string name="purple">Purpurpunane</string>
     <string name="orange">Oranž</string>
     <string name="bold_blue">Tugev sinine</string>
     <string name="black">Must</string>

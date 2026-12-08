@@ -3,6 +3,8 @@ package tv.jellyvault.app.ui.detail.tmdb
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -50,8 +53,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -71,8 +76,10 @@ import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import tv.jellyvault.app.catalog.tmdb.tmdbGenreName
 import tv.jellyvault.app.data.model.BaseItem
+import tv.jellyvault.app.data.model.QuickDetailsData
 import tv.jellyvault.app.preferences.UserPreferences
 import tv.jellyvault.app.ui.Cards
+import tv.jellyvault.app.ui.DOT_SEPARATOR
 import tv.jellyvault.app.ui.RequestOrRestoreFocus
 import tv.jellyvault.app.ui.cards.ItemRow
 import tv.jellyvault.app.ui.cards.SeasonCard
@@ -87,12 +94,14 @@ import tv.jellyvault.app.ui.components.HeaderUtils
 import tv.jellyvault.app.ui.components.JvBanner
 import tv.jellyvault.app.ui.components.JvBannerMessage
 import tv.jellyvault.app.ui.components.OverviewText
+import tv.jellyvault.app.ui.components.QuickDetails
 import tv.jellyvault.app.ui.components.QuickDetailsText
 import tv.jellyvault.app.ui.components.ScrollableDialog
 import tv.jellyvault.app.ui.components.TimeRemaining
 import tv.jellyvault.app.ui.components.TitleOrLogo
 import tv.jellyvault.app.ui.components.VideoStreamDetails
 import tv.jellyvault.app.ui.detail.DETAIL_OVERVIEW_LINES
+import tv.jellyvault.app.ui.detail.ExternalRatingsFor
 import tv.jellyvault.app.ui.detail.rate.RateButton
 import tv.jellyvault.app.ui.dot
 import tv.jellyvault.app.ui.formatDuration
@@ -102,6 +111,7 @@ import tv.jellyvault.app.ui.nav.isScrolledToRows
 import tv.jellyvault.app.ui.preferences.arr.messageRes
 import tv.jellyvault.app.ui.rememberInt
 import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvShapes
 import tv.jellyvault.app.ui.tryRequestFocus
 import tv.jellyvault.app.ui.util.KeepVisibleBringIntoViewSpec
 import tv.jellyvault.app.ui.util.ResArgStringProvider
@@ -243,11 +253,11 @@ private fun TmdbDetailContent(
         previousStatus = status
         if (status == null) return@LaunchedEffect
         if (!initialFocusDone) {
-            // First visit: the primary button once it is usable; it is disabled on « Disponible bientôt », « Actualiser » then
+            // First visit: the primary button once it is usable; it is disabled on "Available soon", Refresh then
             (if (shouldFocusPrimary(status)) primaryFocus else refreshFocus).tryRequestFocus()
             initialFocusDone = true
         } else if (previous != null && previous::class != status::class && !pageHasFocus && shouldFocusPrimary(status)) {
-            // The focused button went away (« Actualiser » once « Disponible bientôt » becomes « Regarder »)
+            // The focused button went away (Refresh once "Available soon" becomes "Watch")
             primaryFocus.tryRequestFocus()
         }
     }
@@ -355,7 +365,7 @@ private fun TmdbDetailContent(
                     .forEach { (row, rowTitle, rowItems) ->
                         item(key = "row_$row") {
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoViewSpec) {
-                                // Same cards as the « More like this » row of the Jellyfin page
+                                // Same cards as the "More like this" row of the Jellyfin page
                                 ItemRow(
                                     title = rowTitle.getString(),
                                     items = rowItems,
@@ -416,10 +426,45 @@ private fun TmdbHeader(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth(.60f),
         ) {
-            TmdbQuickDetails(item, details, playback, Modifier.padding(start = HeaderUtils.startPadding))
-
+            // One details line: year, runtime, rating chips, genres, and a "To request" chip when missing
             val genres = remember(item, details) { details?.genres ?: item.genreIds.mapNotNull { tmdbGenreName(it, item.mediaType) } }
-            if (genres.isNotEmpty()) GenreText(genres, Modifier.padding(start = HeaderUtils.startPadding))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(start = HeaderUtils.startPadding, top = 10.dp, bottom = 6.dp),
+            ) {
+                TmdbQuickDetails(item, details, playback)
+                ExternalRatingsFor(item.mediaType, item.tmdbId, details?.imdbId, MaterialTheme.typography.bodyLarge)
+                if (playback == null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier =
+                            Modifier
+                                .background(JvColors.Chip, JvShapes.Chip)
+                                .border(1.dp, JvColors.Glass, JvShapes.Chip)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) {
+                        Text(text = "\u2193", style = MaterialTheme.typography.bodyLarge, color = JvColors.Accent)
+                        Text(
+                            text = stringResource(R.string.jv_to_request),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = JvColors.Text,
+                        )
+                    }
+                }
+                if (genres.isNotEmpty()) {
+                    Text(
+                        text = genres.take(3).joinToString(", "),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = JvColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // Genres give way (ellipsis) so the chips beside them keep their size
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+            }
 
             // Same details as the Jellyfin page once the title is in the library: quality, audio language, subtitles
             playback?.let {
@@ -427,14 +472,6 @@ private fun TmdbHeader(
                     chosenStreams = it.chosenStreams,
                     numberOfVersions = it.item.data.mediaSourceCount ?: 0,
                     modifier = Modifier.padding(start = HeaderUtils.startPadding, top = 4.dp, bottom = 16.dp),
-                )
-            }
-            details?.tagline?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontStyle = FontStyle.Italic,
-                    modifier = Modifier.padding(start = HeaderUtils.startPadding),
                 )
             }
             item.overview?.let { overview ->
@@ -457,7 +494,7 @@ private fun TmdbHeader(
 }
 
 /**
- * The Jellyfin quick details line: « 2020  •  1h 45m  •  12  •  7,4★ », then the end time when the title can be played
+ * The Jellyfin quick details line: "2020  •  1h 45m  •  12  •  7.4★", then the end time when the title can be played
  */
 @Composable
 private fun TmdbQuickDetails(
@@ -473,34 +510,31 @@ private fun TmdbQuickDetails(
             ?.size
             ?.takeIf { item.mediaType == TmdbMediaType.TV && it > 0 }
             ?.let { pluralStringResource(R.plurals.tmdb_seasons, it, it) }
-    val text =
+    val quick =
         remember(item, details, seasons, resources) {
-            val parts =
-                listOfNotNull(
-                    item.year?.toString(),
-                    if (item.mediaType == TmdbMediaType.MOVIE) {
-                        details?.runtimeMinutes?.takeIf { it > 0 }?.let { resources.formatDuration(it.minutes) }
-                    } else {
-                        seasons
+            QuickDetailsData(
+                basic =
+                    AnnotatedString(
+                        listOfNotNull(
+                            item.year?.toString(),
+                            if (item.mediaType == TmdbMediaType.MOVIE) {
+                                details?.runtimeMinutes?.takeIf { it > 0 }?.let { resources.formatDuration(it.minutes) }
+                            } else {
+                                seasons
+                            },
+                        ).joinToString(DOT_SEPARATOR),
+                    ),
+                officialRating = details?.certification?.let { AnnotatedString(it) },
+                communityRating =
+                    item.voteAverage?.takeIf { it > 0 }?.let {
+                        buildAnnotatedString {
+                            append(String.format(Locale.getDefault(), "%.1f", it))
+                            appendInlineContent(id = "star")
+                        }
                     },
-                    details?.certification,
-                )
-            buildAnnotatedString {
-                parts.forEachIndexed { index, part ->
-                    if (index > 0) dot()
-                    append(part)
-                }
-                item.voteAverage?.takeIf { it > 0 }?.let {
-                    if (parts.isNotEmpty()) dot()
-                    append(String.format(Locale.getDefault(), "%.1f", it))
-                    appendInlineContent(id = "star")
-                }
-            }
+            )
         }
-    Row(modifier = modifier) {
-        QuickDetailsText(text)
-        playback?.item?.timeRemainingOrRuntime?.let { TimeRemaining(it) }
-    }
+    QuickDetails(quick, playback?.item?.timeRemainingOrRuntime, modifier = modifier, textStyle = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
@@ -532,7 +566,8 @@ private fun LoadErrorRow(
 }
 
 /**
- * Same row as ExpandablePlayButtons: primary action, then icon buttons that show their label on focus
+ * Same row as ExpandablePlayButtons: primary action, then labeled buttons; watched and favorite of an owned title are
+ * in the ⋯ More sheet
  */
 @Composable
 private fun TmdbButtons(
@@ -594,25 +629,6 @@ private fun TmdbButtons(
                 )
             }
         }
-        // Owned titles get the Jellyfin page's eye and heart, on the movie or the whole series
-        state.playback?.title?.takeIf { owned }?.let { title ->
-            item("watched") {
-                ExpandableFaButton(
-                    title = if (title.played) R.string.mark_unwatched else R.string.mark_watched,
-                    iconStringRes = if (title.played) R.string.fa_eye else R.string.fa_eye_slash,
-                    active = title.played,
-                    onClick = onToggleWatched,
-                )
-            }
-            item("favorite") {
-                ExpandableFaButton(
-                    title = if (title.favorite) R.string.remove_favorite else R.string.add_favorite,
-                    iconStringRes = R.string.fa_heart,
-                    iconColor = if (title.favorite) JvColors.Heart else Color.Unspecified,
-                    onClick = onToggleFavorite,
-                )
-            }
-        }
         details?.trailerUrl?.let { url ->
             item("trailer") {
                 ExpandableFaButton(
@@ -632,6 +648,27 @@ private fun TmdbButtons(
                     owned = owned,
                     onOpenJellyfinPage = onOpenJellyfinPage,
                     onBrowse = onBrowse,
+                    ownedTitle = state.playback?.title?.takeIf { owned },
+                    onToggleWatched = onToggleWatched,
+                    onToggleFavorite = onToggleFavorite,
+                    note =
+                        when (status) {
+                            RequestStatus.NotRequested, is RequestStatus.Partial -> {
+                                stringResource(
+                                    if (item.mediaType ==
+                                        TmdbMediaType.MOVIE
+                                    ) {
+                                        R.string.jv_options_request_movie
+                                    } else {
+                                        R.string.jv_options_request_series
+                                    },
+                                )
+                            }
+
+                            else -> {
+                                null
+                            }
+                        },
                 )
             }
         }

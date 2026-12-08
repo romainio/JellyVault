@@ -230,7 +230,8 @@ val MediaSegmentType.skipStringRes: Int
             MediaSegmentType.INTRO -> R.string.skip_segment_intro
         }
 
-const val DOT_SEPARATOR = "  \u2022  "
+/** A wide gap between details (the Minuit design has no middle dots) */
+const val DOT_SEPARATOR = "\u2002\u2002"
 
 fun AnnotatedString.Builder.dot() = append(DOT_SEPARATOR)
 

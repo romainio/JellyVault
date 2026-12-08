@@ -245,12 +245,12 @@ class NavDrawerService
 
         companion object {
             /**
-             * Built-in menu entries: "Ma bibliothèque" replaces the upstream Favorites entry
+             * Built-in menu entries: "My library" replaces the upstream Favorites entry
              */
             fun builtinItems(): List<NavDrawerItem> = listOf(NavDrawerItem.MyLibrary)
 
             /**
-             * "Ma bibliothèque" replaced Favorites: reuse the order and pin the user saved for Favorites
+             * "My library" replaced Favorites: reuse the order and pin the user saved for Favorites
              */
             fun migrateFavoritesPin(pins: Map<String, NavDrawerPinnedItem>): Map<String, NavDrawerPinnedItem> {
                 val myLibraryId = NavDrawerItem.MyLibrary.id

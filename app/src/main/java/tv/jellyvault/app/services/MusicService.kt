@@ -321,7 +321,8 @@ class MusicService
                         container = audioFormats,
                     )
                 }
-            Timber.i("url=%s", url)
+            // Debug only: the stream URL carries the server address
+            Timber.d("url=%s", url)
             val imageUrl =
                 audio.data.albumId?.let { albumId ->
                     imageUrlService.getItemImageUrl(

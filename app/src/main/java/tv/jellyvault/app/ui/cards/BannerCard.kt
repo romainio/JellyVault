@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -35,8 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -49,7 +49,11 @@ import tv.jellyvault.app.ui.Cards
 import tv.jellyvault.app.ui.FontAwesome
 import tv.jellyvault.app.ui.LocalImageUrlService
 import tv.jellyvault.app.ui.enableMarquee
-import tv.jellyvault.app.ui.theme.jv.JvCardDefaults
+import tv.jellyvault.app.ui.theme.jv.ArtGlow
+import tv.jellyvault.app.ui.theme.jv.JvCard
+import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvShapes
+import tv.jellyvault.app.ui.theme.jv.shimmer
 
 /**
  * Displays an image as a card. If no image is available, the name will be shown instead
@@ -100,106 +104,118 @@ fun BannerCard(
             }
         }
     var imageError by remember(imageUrl) { mutableStateOf(false) }
+    var imageLoaded by remember(imageUrl) { mutableStateOf(false) }
 
     // Stabilize callbacks to prevent AsyncImage from recomposing
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
     val source = interactionSource ?: remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
 
-    Card(
-        modifier = modifier.size(cardHeight * aspectRatio, cardHeight),
-        onClick = { currentOnClick() },
-        onLongClick = { currentOnLongClick() },
-        interactionSource = source,
-        scale = JvCardDefaults.scale(),
-        border = JvCardDefaults.border(),
-        glow = JvCardDefaults.glow(),
-        shape = JvCardDefaults.shape(),
-        colors =
-            CardDefaults.colors(
-//                containerColor = Color.Transparent,
-            ),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize(),
-//                    .background(MaterialTheme.colorScheme.surfaceVariant),
+    Box {
+        ArtGlow(imageUrl = imageUrl.takeIf { !imageError }, visible = focused)
+        // Same look as a TV Material Card with JvCardDefaults, without recomposing on each frame of its focus animation
+        JvCard(
+            modifier = modifier.size(cardHeight * aspectRatio, cardHeight),
+            onClick = { currentOnClick() },
+            onLongClick = { currentOnLongClick() },
+            interactionSource = source,
         ) {
-            if (!imageError && imageUrl != null) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    contentScale = imageContentScale,
-                    onError = remember { { imageError = true } },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text(
-                    text = name ?: "",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    modifier =
-                        Modifier
-                            .padding(16.dp)
-                            .align(Alignment.Center),
-                )
-            }
-            if (played || cornerText != null) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp),
-                ) {
-                    if (played && (playPercent <= 0 || playPercent >= 100)) {
-                        WatchedIcon(Modifier.size(24.dp))
-                    }
-                    if (cornerText != null) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .background(
-                                        AppColors.TransparentBlack50,
-                                        shape = RoundedCornerShape(25),
-                                    ),
-                        ) {
-                            Text(
-                                text = cornerText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(4.dp),
-                            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        // The shimmer shows in the card while its picture is on its way, then stops
+                        .shimmer(active = !imageLoaded && !imageError && imageUrl != null),
+            ) {
+                if (!imageError && imageUrl != null) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = null,
+                        contentScale = imageContentScale,
+                        onSuccess = remember(imageUrl) { { imageLoaded = true } },
+                        onError = remember(imageUrl) { { imageError = true } },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = name ?: "",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                        modifier =
+                            Modifier
+                                .padding(16.dp)
+                                .align(Alignment.Center),
+                    )
+                }
+                if (played || cornerText != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(WatchedIconInset),
+                    ) {
+                        if (played && (playPercent <= 0 || playPercent >= 100)) {
+                            WatchedIcon()
+                        }
+                        if (cornerText != null) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .background(
+                                            AppColors.TransparentBlack50,
+                                            shape = RoundedCornerShape(25),
+                                        ),
+                            ) {
+                                Text(
+                                    text = cornerText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(4.dp),
+                                )
+                            }
                         }
                     }
                 }
-            }
-            if (favorite) {
-                Text(
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp),
-                    color = colorResource(android.R.color.holo_red_light),
-                    text = stringResource(R.string.fa_heart),
-                    fontSize = 16.sp,
-                    fontFamily = FontAwesome,
-                )
-            }
-            if (playPercent > 0 && playPercent < 100) {
-                Box(
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .background(
-                                MaterialTheme.colorScheme.tertiary,
-                            ).clip(RectangleShape)
-                            .height(Cards.playedPercentHeight)
-                            .fillMaxWidth((playPercent / 100).toFloat()),
-                )
+                if (favorite) {
+                    Text(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(8.dp),
+                        color = colorResource(android.R.color.holo_red_light),
+                        text = stringResource(R.string.fa_heart),
+                        fontSize = 16.sp,
+                        fontFamily = FontAwesome,
+                    )
+                }
+                // Sheen across the focused card, light coming from the top left
+                if (focused) {
+                    Box(Modifier.matchParentSize().background(CardSheen))
+                }
+                // Progress: a thin rounded bar inset from the card's edges, white on a glass track
+                if (playPercent > 0 && playPercent < 100) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(8.dp)
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(JvShapes.Chip)
+                                .background(JvColors.Night.copy(alpha = 0.55f)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((playPercent / 100).toFloat())
+                                .height(3.dp)
+                                .background(JvColors.Text),
+                        )
+                    }
+                }
             }
         }
     }
@@ -279,3 +295,9 @@ fun BannerCardWithTitle(
         }
     }
 }
+
+private val CardSheen =
+    Brush.linearGradient(
+        0f to JvColors.Text.copy(alpha = 0.28f),
+        0.34f to Color.Transparent,
+    )

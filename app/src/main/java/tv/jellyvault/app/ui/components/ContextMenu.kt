@@ -52,6 +52,8 @@ sealed interface ContextMenu {
         val canRemoveNextUp: Boolean,
         val actions: ContextMenuActions,
         val showRemoveFromPlaylist: Boolean = false,
+        /** Opened by the ⋯ More button of a title page: shown as the options sheet sliding in from the right */
+        val asOptionsSheet: Boolean = false,
     ) : ContextMenu
 
     data class ForPerson(
@@ -99,12 +101,12 @@ data class ContextMenuActions(
     val onRemoveFromPlaylist: (Int, UUID) -> Unit = { _, _ -> },
     /** Set when the page can show the cast (the page itself no longer shows it) */
     val onShowCast: ((BaseItem) -> Unit)? = null,
-    /** The page's own title: long-pressed items (similar, seasons) get no « Casting » entry */
+    /** The page's own title: long-pressed items (similar, seasons) get no "Cast" entry */
     val castForItemId: UUID? = null,
 )
 
 /**
- * « Casting » entry of the « … » menu, when the page can show the cast
+ * "Cast" entry of the More menu, when the page can show the cast
  */
 fun castMenuItem(
     label: String,
@@ -169,13 +171,22 @@ fun ContextMenuDialog(
 ) {
     when (contextMenu) {
         is ContextMenu.ForBaseItem -> {
-            ContextMenu(
-                onDismissRequest,
-                contextMenu,
-                getMediaSource,
-                preferredSubtitleLanguage,
-                contextMenu.actions,
-            )
+            if (contextMenu.asOptionsSheet) {
+                TitleOptionsSheet(
+                    onDismissRequest = onDismissRequest,
+                    contextMenu = contextMenu,
+                    getMediaSource = getMediaSource,
+                    preferredSubtitleLanguage = preferredSubtitleLanguage,
+                )
+            } else {
+                ContextMenu(
+                    onDismissRequest,
+                    contextMenu,
+                    getMediaSource,
+                    preferredSubtitleLanguage,
+                    contextMenu.actions,
+                )
+            }
         }
 
         is ContextMenu.ForPerson -> {
@@ -669,16 +680,20 @@ private fun buildContextMenuItems(
         }
     }
 
+/**
+ * The players "Play with" offers, named; transcoding comes after them
+ */
+internal fun playWithBackends(resources: Resources): List<Pair<PlayerBackend, String>> =
+    PlayerBackend.entries
+        .filterNot { it == PlayerBackend.UNRECOGNIZED }
+        .zip(resources.getStringArray(R.array.player_backend_options))
+        .filterNot { it.first == PlayerBackend.PREFER_MPV }
+
 private fun buildPlayWith(
     resources: Resources,
     onClick: (Boolean, PlayerBackend?) -> Unit,
 ) = buildList {
-    val entries =
-        PlayerBackend.entries
-            .filterNot { it == PlayerBackend.UNRECOGNIZED }
-            .zip(resources.getStringArray(R.array.player_backend_options))
-            .filterNot { it.first == PlayerBackend.PREFER_MPV }
-    entries.forEach { (backend, title) ->
+    playWithBackends(resources).forEach { (backend, title) ->
         add(
             DialogItem(
                 title,

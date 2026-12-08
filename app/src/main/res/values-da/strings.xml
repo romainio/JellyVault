@@ -3,8 +3,6 @@
     <string name="about">Om</string>
     <string name="active_recordings">Aktive optagelser</string>
     <string name="add_favorite">Favorit</string>
-    <string name="add_server">Tilføj server</string>
-    <string name="add_user">Tilføj bruger</string>
     <string name="audio">Lyd</string>
     <string name="birthplace">Fødested</string>
     <string name="bitrate">Bitrate</string>
@@ -126,8 +124,6 @@
     <string name="voice_error_start_failed">Kunne ikke starte stemmegenkendelse</string>
     <string name="voice_error_timeout">Tidsgrænsen for stemmegenkendelse er overskredet</string>
     <string name="retry">Prøv igen</string>
-    <string name="select_server">Vælg server</string>
-    <string name="select_user">Vælg bruger</string>
     <string name="show_debug_info">Vis fejlfindingsoplysninger</string>
     <string name="show_next_up_when">Vis Næste</string>
     <string name="show">Vis</string>
@@ -540,7 +536,6 @@
     <string name="volume_low">Lav</string>
     <string name="volume_medium">Mellem</string>
     <string name="volume_high">Høj</string>
-    <string name="purple">Lilla</string>
     <string name="orange">Orange</string>
     <string name="black">Sort</string>
     <string name="skip_automatically">Spring over automatisk</string>

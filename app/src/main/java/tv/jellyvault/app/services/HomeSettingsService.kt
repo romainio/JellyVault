@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.annotation.StringRes
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
@@ -90,6 +93,7 @@ import tv.jellyvault.app.util.GetRecordingsRequestHandler
 import tv.jellyvault.app.util.GetStudiosRequestHandler
 import tv.jellyvault.app.util.HomeRowLoadingState
 import tv.jellyvault.app.util.HomeRowLoadingState.Success
+import tv.jellyvault.app.util.JvStartup
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -235,7 +239,9 @@ class HomeSettingsService
          *
          * Does not persist either the server nor default
          */
-        suspend fun loadCurrentSettings(userId: UUID) {
+        suspend fun loadCurrentSettings(userId: UUID) = JvStartup.trace("home.settings") { loadCurrentSettingsNow(userId) }
+
+        private suspend fun loadCurrentSettingsNow(userId: UUID) {
             Timber.v("Getting setting for %s", userId)
             // User local then server/remote otherwise create a default
             val settings =
@@ -279,11 +285,7 @@ class HomeSettingsService
                             Timber.w(ex, "Error saving migrated home settings")
                         }
                     }
-                    val resolvedRows =
-                        rows.mapIndexed { index, config ->
-                            resolve(index, config)
-                        }
-                    HomePageResolvedSettings(userId, resolvedRows)
+                    HomePageResolvedSettings(userId, resolveAll(rows))
                 } else {
                     createDefault(userId)
                 }
@@ -298,11 +300,7 @@ class HomeSettingsService
             userId: UUID,
             settings: HomePageSettings,
         ) {
-            val resolvedRows =
-                settings.rows.mapIndexed { index, config ->
-                    resolve(index, config)
-                }
-            val resolvedSettings = HomePageResolvedSettings(userId, resolvedRows)
+            val resolvedSettings = HomePageResolvedSettings(userId, resolveAll(settings.rows))
             currentSettings.update { resolvedSettings }
         }
 
@@ -353,7 +351,7 @@ class HomeSettingsService
                     ),
                 )
             val catalogRows =
-                defaultCatalogRows(catalogRepository.isConfigured)
+                defaultCatalogRows(catalogRepository.isConfigured, catalogRepository.traktEnabled)
                     .map { resolve(0, it) }
             val rowConfig =
                 defaultHomeOrder(continueWatchingRow, catalogRows, includedIds) { it.config }
@@ -483,6 +481,15 @@ class HomeSettingsService
                 null
             }
         }
+
+        /**
+         * Resolves every row at once: library rows ask the server for their library's name, one request each, which
+         * one after the other held the home back at launch
+         */
+        private suspend fun resolveAll(rows: List<HomeRowConfig>): List<HomeRowConfigDisplay> =
+            coroutineScope {
+                rows.mapIndexed { index, config -> async { resolve(index, config) } }.awaitAll()
+            }
 
         /**
          * Converts a [HomeRowConfig] into [HomeRowConfigDisplay] for UI purposes
@@ -615,6 +622,8 @@ class HomeSettingsService
                 is HomeRowConfig.TmdbShelves,
                 is HomeRowConfig.TmdbShelf,
                 is HomeRowConfig.TmdbWatchlist,
+                is HomeRowConfig.TraktList,
+                is HomeRowConfig.MdbList,
                 -> {
                     HomeRowConfigDisplay(id, catalogRowTitle(config)!!, config)
                 }
@@ -1273,6 +1282,8 @@ class HomeSettingsService
                 is HomeRowConfig.TmdbShelves,
                 is HomeRowConfig.TmdbShelf,
                 is HomeRowConfig.TmdbWatchlist,
+                is HomeRowConfig.TraktList,
+                is HomeRowConfig.MdbList,
                 -> {
                     val title = catalogRowTitle(row)!!
                     if (!catalogRepository.isConfigured) {
@@ -1314,6 +1325,15 @@ class HomeSettingsService
 
                                     is HomeRowConfig.TmdbGenre -> {
                                         catalogRepository.genreRow(row.genre, row.mediaType)
+                                    }
+
+                                    // Empty (so hidden) without the source's key; its failures never reach this row
+                                    is HomeRowConfig.TraktList -> {
+                                        catalogRepository.traktRow(row.kind, row.mediaType)
+                                    }
+
+                                    is HomeRowConfig.MdbList -> {
+                                        catalogRepository.mdbListRow(row.list)
                                     }
 
                                     else -> {

@@ -15,14 +15,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.requiredSizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
@@ -46,6 +47,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +69,7 @@ import tv.jellyvault.app.ui.ifElse
 import tv.jellyvault.app.ui.theme.JellyVaultTheme
 import tv.jellyvault.app.ui.theme.PreviewInteractionSource
 import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvIcons
 import tv.jellyvault.app.ui.tryRequestFocus
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -141,53 +145,9 @@ fun ExpandablePlayButtons(
             }
         }
 
-        if (chooseVersionParams != null && chooseVersionParams.mediaSources.size > 1) {
-            item {
-                ExpandableFaButton(
-                    title = R.string.version,
-                    iconStringRes = R.string.fa_file_video,
-                    onClick = {
-                        chooseVersion =
-                            chooseVersionParams(
-                                resources,
-                                chooseVersionParams.mediaSources.orEmpty(),
-                                chooseVersionParams.chosenStreams
-                                    ?.source
-                                    ?.id
-                                    ?.toUUIDOrNull(),
-                            ) { idx ->
-                                val source = chooseVersionParams.mediaSources[idx]
-                                chooseVersionParams.onChooseVersion.invoke(source)
-                            }
-                    },
-                    modifier = Modifier.onFocusChanged(buttonOnFocusChanged),
-                )
-            }
-        }
-
-        // Watched button
-        item("watched") {
-            ExpandableFaButton(
-                title = if (watched) R.string.mark_unwatched else R.string.mark_watched,
-                iconStringRes = if (watched) R.string.fa_eye else R.string.fa_eye_slash,
-                active = watched,
-                onClick = watchOnClick,
-                modifier = Modifier.onFocusChanged(buttonOnFocusChanged),
-            )
-        }
-
-        // Favorite button
-        item("favorite") {
-            ExpandableFaButton(
-                title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
-                iconStringRes = R.string.fa_heart,
-                onClick = favoriteOnClick,
-                iconColor = if (favorite) JvColors.Heart else Color.Unspecified,
-                modifier = Modifier.onFocusChanged(buttonOnFocusChanged),
-            )
-        }
-
-        if (trailers != null) {
+        // Version, watched, favorite and delete live in the More menu: the row keeps only what you came to do
+        // A trailer button only when there is a trailer: no greyed-out "No trailers" in a row of labeled buttons
+        if (!trailers.isNullOrEmpty()) {
             item("trailers") {
                 TrailerButton(
                     trailers = trailers,
@@ -196,29 +156,14 @@ fun ExpandablePlayButtons(
                 )
             }
         }
-        if (canDelete) {
-            item("delete") {
-                DeleteButton(
-                    title = title,
-                    onConfirmDelete = onConfirmDelete,
-                    modifier =
-                        Modifier
-                            .onFocusChanged(buttonOnFocusChanged),
-                )
-            }
-        }
-
         if (extraButton != null) {
             item("extra") { extraButton(Modifier.onFocusChanged(buttonOnFocusChanged)) }
         }
 
-        // More button
+        // More button: the only one shown as an icon
         item("more") {
-            ExpandablePlayButton(
-                title = R.string.more,
-                resume = Duration.ZERO,
-                icon = Icons.Default.MoreVert,
-                onClick = { moreOnClick.invoke() },
+            MoreButton(
+                onClick = moreOnClick,
                 modifier = Modifier.onFocusChanged(buttonOnFocusChanged),
             )
         }
@@ -236,6 +181,35 @@ fun ExpandablePlayButtons(
 }
 
 val MinButtonSize = 40.dp
+
+/** The dots stay small inside the square button so they read as one light glyph, not three blobs */
+private val MoreIconSize = 20.dp
+
+/**
+ * The ⋯ More button of the title pages: a square glass button holding three horizontal dots,
+ * as tall as the labeled buttons beside it, white with dark dots when focused
+ */
+@Composable
+fun MoreButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String = stringResource(R.string.more),
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+) {
+    Button(
+        onClick = onClick,
+        contentPadding = PaddingValues(0.dp),
+        interactionSource = interactionSource,
+        modifier =
+            modifier
+                .semantics { contentDescription = title }
+                .requiredSize(MinButtonSize),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Icon(imageVector = JvIcons.More, contentDescription = null, modifier = Modifier.size(MoreIconSize))
+        }
+    }
+}
 
 /**
  * An icon button typically used in a row for playing media
@@ -323,7 +297,7 @@ fun ExpandablePlayButton(
 )
 
 /**
- * Same with a ready-made label (eg « Téléchargement 42 % » on a TMDB page)
+ * Same with a ready-made label (e.g. "Downloading 42%" on a TMDB page)
  */
 @Composable
 fun ExpandablePlayButton(
@@ -334,20 +308,21 @@ fun ExpandablePlayButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     enabled: Boolean = true,
     style: ButtonStyle = ButtonStyle.Secondary,
+    /** Only the More button stays an icon: every other button says what it does, nothing pops up over the line below */
+    iconOnly: Boolean = false,
 ) {
-    val isFocused = interactionSource.collectIsFocusedAsState().value
-    // The main button always says what it does ("Lire"), like a real call to action
-    val alwaysLabeled = style == ButtonStyle.Primary
     Button(
         onClick = onClick,
         enabled = enabled,
         style = style,
         modifier =
-            modifier.requiredSizeIn(
-                minWidth = MinButtonSize,
-                minHeight = MinButtonSize,
-                maxHeight = MinButtonSize,
-            ),
+            modifier
+                .ifElse(iconOnly, Modifier.semantics { contentDescription = title })
+                .requiredSizeIn(
+                    minWidth = MinButtonSize,
+                    minHeight = MinButtonSize,
+                    maxHeight = MinButtonSize,
+                ),
         contentPadding = DefaultButtonPadding,
         interactionSource = interactionSource,
     ) {
@@ -360,12 +335,13 @@ fun ExpandablePlayButton(
         ) {
             icon.invoke(this)
         }
-        AnimatedVisibility(isFocused || alwaysLabeled) {
+        if (!iconOnly) {
             Spacer(Modifier.size(8.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(end = if (alwaysLabeled) 12.dp else 4.dp),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                modifier = Modifier.padding(end = 12.dp),
             )
         }
     }
@@ -435,13 +411,13 @@ fun ExpandableFaButton(
                 modifier = Modifier.align(Alignment.Center),
             )
         }
-        AnimatedVisibility(isFocused) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(end = 4.dp),
-            )
-        }
+        Spacer(Modifier.size(4.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            modifier = Modifier.padding(end = 12.dp),
+        )
     }
 }
 
@@ -467,15 +443,10 @@ fun TrailerButton(
     modifier: Modifier = Modifier,
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    // The same label on every title page; several trailers open a chooser
     ExpandableFaButton(
         title =
-            if (trailers.isEmpty()) {
-                R.string.no_trailers
-            } else if (trailers.size == 1) {
-                R.string.play_trailer
-            } else {
-                R.string.trailers_title
-            },
+            if (trailers.isEmpty()) R.string.no_trailers else R.string.tmdb_trailer,
         iconStringRes = R.string.fa_film,
         enabled = trailers.isNotEmpty(),
         onClick = {

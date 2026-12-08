@@ -51,7 +51,7 @@ class LongRowsTest {
             coEvery { tmdb.trending(TmdbMediaType.TV) } returns listOf(item(8, TmdbMediaType.TV), item(9, TmdbMediaType.TV))
             coEvery { tmdb.trending(TmdbMediaType.TV, 2) } returns listOf(item(10, TmdbMediaType.TV))
             val titles = repo.trendingRow(TmdbMediaType.TV).map { it.tmdb!!.title }
-            assertEquals(listOf("1. T7", "2. T8", "T9", "T10"), titles)
+            assertEquals(listOf("T7", "T8", "T9", "T10"), titles)
             assertTrue(titles.none { it.contains("Netflix", ignoreCase = true) })
         }
 

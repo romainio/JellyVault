@@ -14,6 +14,7 @@ import tv.jellyvault.app.ui.theme.colors.OrangeThemeColors
 import tv.jellyvault.app.ui.theme.colors.RedThemeColors
 import tv.jellyvault.app.ui.theme.jv.JvMaterialTypography
 import tv.jellyvault.app.ui.theme.jv.JvThemeColors
+import tv.jellyvault.app.ui.theme.jv.ProvideShimmerClock
 
 val LocalTheme =
     compositionLocalOf<AppThemeColors> { AppThemeColors.PURPLE }
@@ -52,8 +53,9 @@ fun JellyVaultTheme(
             MaterialTheme(
                 colorScheme = colorScheme,
                 typography = AppTypography,
-                content = content,
-            )
+            ) {
+                ProvideShimmerClock(content)
+            }
         }
     }
 }

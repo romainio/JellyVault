@@ -5,5 +5,5 @@ package tv.jellyvault.app.ui.detail
  */
 const val SHOW_CAST = false
 
-/** Lines of the summary on a detail page (TMDB, movie, series); the full text opens on click */
-const val DETAIL_OVERVIEW_LINES = 6
+/** Lines of the summary on a title page (TMDB, movie, series): three; the full text opens on click */
+const val DETAIL_OVERVIEW_LINES = 3

@@ -16,7 +16,13 @@ class StartupGate
         private val _open = MutableStateFlow(false)
         val open: StateFlow<Boolean> = _open
 
-        fun open() {
+        private val _fromSnapshot = MutableStateFlow(false)
+
+        /** The home opened on the last launch's snapshot: filled already, the intro does not have to play out */
+        val fromSnapshot: StateFlow<Boolean> = _fromSnapshot
+
+        fun open(fromSnapshot: Boolean = false) {
+            if (fromSnapshot && !_open.value) _fromSnapshot.value = true
             _open.value = true
         }
     }

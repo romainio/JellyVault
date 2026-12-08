@@ -1,5 +1,7 @@
 package tv.jellyvault.app.ui.main
 
+import androidx.activity.compose.ReportDrawnWhen
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -8,10 +10,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,15 +41,22 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.tv.material3.MaterialTheme
@@ -53,6 +64,7 @@ import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.DateTime
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.extensions.ticks
 import timber.log.Timber
 import tv.jellyvault.app.R
 import tv.jellyvault.app.data.model.BaseItem
@@ -79,6 +91,7 @@ import tv.jellyvault.app.ui.components.ErrorMessage
 import tv.jellyvault.app.ui.components.FocusableItemRow
 import tv.jellyvault.app.ui.components.HeaderUtils
 import tv.jellyvault.app.ui.components.LoadingPage
+import tv.jellyvault.app.ui.components.LoadingSkeleton
 import tv.jellyvault.app.ui.components.PlaceholderItemRow
 import tv.jellyvault.app.ui.components.QuickDetails
 import tv.jellyvault.app.ui.components.TitleOrLogo
@@ -91,14 +104,20 @@ import tv.jellyvault.app.ui.detail.PlaylistDialog
 import tv.jellyvault.app.ui.ifElse
 import tv.jellyvault.app.ui.isNotNullOrBlank
 import tv.jellyvault.app.ui.nav.Destination
+import tv.jellyvault.app.ui.nav.PageEndMargin
+import tv.jellyvault.app.ui.nav.PageSideMargin
 import tv.jellyvault.app.ui.playback.isPlayKeyUp
 import tv.jellyvault.app.ui.playback.playable
 import tv.jellyvault.app.ui.playback.scale
 import tv.jellyvault.app.ui.rememberPosition
+import tv.jellyvault.app.ui.theme.jv.Figtree
+import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvFx
 import tv.jellyvault.app.ui.tryRequestFocus
 import tv.jellyvault.app.ui.util.LocalInterfaceCustomization
 import tv.jellyvault.app.ui.util.ScrollToTopBringIntoViewSpec
 import tv.jellyvault.app.util.HomeRowLoadingState
+import tv.jellyvault.app.util.JvStartup
 import tv.jellyvault.app.util.LoadingState
 import java.util.UUID
 import kotlin.time.Duration
@@ -119,6 +138,14 @@ fun HomePage(
     val loading = state.loadingState
     val refreshing = state.refreshState
     val homeRows = state.homeRows
+    // The launch counts as fully drawn here (reportFullyDrawn): the first rows on screen show real cards
+    val firstRowsFilled =
+        loading == LoadingState.Success &&
+            homeRows.take(FIRST_ROWS_DRAWN).any { it is HomeRowLoadingState.Success && it.items.isNotEmpty() }
+    ReportDrawnWhen { firstRowsFilled }
+    if (firstRowsFilled) {
+        LaunchedEffect(Unit) { JvStartup.mark("home.fullyDrawn", if (state.stale.isEmpty()) "fresh" else "snapshot") }
+    }
 
     when (val state = loading) {
         is LoadingState.Error -> {
@@ -128,7 +155,7 @@ fun HomePage(
         LoadingState.Loading,
         LoadingState.Pending,
         -> {
-            LoadingPage(modifier)
+            LoadingPage(modifier, skeleton = LoadingSkeleton.HOME)
         }
 
         LoadingState.Success -> {
@@ -139,7 +166,13 @@ fun HomePage(
             val playlistState by playlistViewModel.playlistState.collectAsState()
             var position by rememberPosition()
 
-            val onFocusPosition = remember { { it: RowColumn -> position = it } }
+            val onFocusPosition =
+                remember {
+                    { it: RowColumn ->
+                        position = it
+                        viewModel.onFocusPosition(it)
+                    }
+                }
             val currentHomePrefs by rememberUpdatedState(preferences.appPreferences.homePagePreferences)
             val currentHomeRows by rememberUpdatedState(homeRows)
             val onClickItem =
@@ -251,6 +284,7 @@ fun HomePage(
                 onRetry = viewModel::retry,
                 modifier = modifier,
                 modernRows = LocalInterfaceCustomization.current.shelfHome,
+                rowsToScreenEdges = true,
             )
             overviewDialog?.let { info ->
                 ItemDetailsDialog(
@@ -288,6 +322,9 @@ fun HomePage(
         }
     }
 }
+
+/** Rows looked at for the "fully drawn" launch report: those on the first screen */
+private const val FIRST_ROWS_DRAWN = 3
 
 val HomeRowLoadingState?.isContinueWatchingNextUp: Boolean
     get() =
@@ -327,6 +364,11 @@ fun HomePageContent(
     footer: (LazyListScope.() -> Unit)? = null,
     /** Modern design: no header nor backdrop, the focused card opens wide and its details show under its row */
     modernRows: Boolean = false,
+    /**
+     * The page fills the screen inside the page margins: the rows run on to the screen edges (cards slide out there,
+     * the focused card's halo is never cut at the margin)
+     */
+    rowsToScreenEdges: Boolean = false,
 ) {
     val focusedItem =
         remember(homeRows, position) {
@@ -415,7 +457,9 @@ fun HomePageContent(
                         Modifier
                             .focusRestorer(),
                 ) {
-                    itemsIndexed(homeRows) { rowIndex, row ->
+                    // Typed rows: scrolling reuses a row's composition only for a row of the same kind (a loaded row
+                    // is never rebuilt from a placeholder's slot)
+                    itemsIndexed(homeRows, contentType = { _, row -> homeRowContentType(row) }) { rowIndex, row ->
                         val rowBringIntoViewSpec = if (modernRows) shelfBringIntoViewSpec else defaultBringIntoViewSpec
                         val rowModifier =
                             Modifier
@@ -480,6 +524,8 @@ fun HomePageContent(
                                                         .focusGroup()
                                                         .focusRequester(rowFocusRequesters[rowIndex]),
                                                 horizontalPadding = if (modernRows) Shelf.SPACING else viewOptions.spacing.dp,
+                                                bleedStart = if (rowsToScreenEdges) PageSideMargin else 0.dp,
+                                                bleedEnd = if (rowsToScreenEdges) PageEndMargin else 0.dp,
                                                 cardContent = { index, item, cardModifier, onClick, onLongClick ->
                                                     val onFocus =
                                                         remember(rowIndex, index) {
@@ -509,10 +555,22 @@ fun HomePageContent(
                                                                 }
                                                             }
                                                         }
+                                                    // Trending rows number their first ten cards, lit while the card has focus
+                                                    val topNumber =
+                                                        if (JvFx.topNumbers && row.rowType is HomeRowConfig.TmdbTrending &&
+                                                            index < TOP_COUNT
+                                                        ) {
+                                                            index + 1
+                                                        } else {
+                                                            null
+                                                        }
+                                                    var cardFocused by remember { mutableStateOf(false) }
                                                     val focusModifier =
                                                         cardModifier
-                                                            .onFocusChanged { onFocus(it.isFocused) }
-                                                            .onKeyEvent { onKey(it) }
+                                                            .onFocusChanged {
+                                                                onFocus(it.isFocused)
+                                                                cardFocused = it.isFocused
+                                                            }.onKeyEvent { onKey(it) }
                                                     if (modernRows && item?.type != BaseItemKind.GENRE &&
                                                         item?.type != BaseItemKind.STUDIO
                                                     ) {
@@ -530,6 +588,18 @@ fun HomePageContent(
                                                                 },
                                                             modifier = focusModifier,
                                                         )
+                                                    } else if (topNumber != null) {
+                                                        Row(verticalAlignment = Alignment.Bottom) {
+                                                            TopNumber(topNumber, viewOptions.heightDp.dp, lit = cardFocused)
+                                                            HomePageCardContent(
+                                                                index = index,
+                                                                item = item,
+                                                                onClick = onClick,
+                                                                onLongClick = onLongClick,
+                                                                viewOptions = viewOptions,
+                                                                modifier = focusModifier,
+                                                            )
+                                                        }
                                                     } else {
                                                         HomePageCardContent(
                                                             index = index,
@@ -637,9 +707,49 @@ fun HomePageHeader(
         logoImageUrl = rememberLogoUrl(item),
         // Episodes show their episode name instead
         genres = if (isEpisode) null else dto?.genres?.take(3)?.joinToString(", "),
+        callout = item?.let { rememberCallout(it) },
         modifier = modifier,
     )
 }
+
+/**
+ * The accent line under the details: where you stopped, or that the title just arrived
+ */
+@Composable
+fun rememberCallout(item: BaseItem): String? {
+    val position = item.playbackPosition
+    val runtime = item.data.runTimeTicks?.ticks
+    val left = if (runtime != null && position > Duration.ZERO && runtime > position) runtime - position else null
+    val added = item.data.dateCreated
+    val leftText =
+        left?.toComponents { h, m, _, _ -> if (h > 0) "$h h ${m.toString().padStart(2, '0')}" else "${maxOf(m, 1)} min" }
+    return when {
+        leftText != null && item.type == BaseItemKind.EPISODE -> {
+            val ep = listOfNotNull(item.data.parentIndexNumber?.let { "S$it" }, item.data.indexNumber?.let { "É$it" }).joinToString(" ")
+            stringResource(R.string.jv_callout_episode_left, ep, stringResource(R.string.jv_request_time_left, leftText))
+        }
+
+        leftText != null -> {
+            stringResource(R.string.jv_callout_resume_left, stringResource(R.string.jv_request_time_left, leftText))
+        }
+
+        added != null &&
+            added.isAfter(
+                java.time.LocalDateTime
+                    .now()
+                    .minusDays(RECENT_DAYS),
+            )
+        -> {
+            stringResource(R.string.jv_callout_recently_added)
+        }
+
+        else -> {
+            null
+        }
+    }
+}
+
+private const val RECENT_DAYS = 7L
 
 @Composable
 fun HomePageHeader(
@@ -654,6 +764,7 @@ fun HomePageHeader(
     logoImageUrl: String?,
     modifier: Modifier = Modifier,
     genres: String? = null,
+    callout: String? = null,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -674,27 +785,40 @@ fun HomePageHeader(
             if (subtitle != null) {
                 EpisodeName(subtitle)
             }
-            QuickDetails(quickDetails, timeRemaining, endsAt = endsAt)
-            if (genres.isNotNullOrBlank()) {
+            // One details line with the genres
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                QuickDetails(quickDetails, null, textStyle = MaterialTheme.typography.bodyLarge)
+                if (genres.isNotNullOrBlank()) {
+                    Text(
+                        text = genres,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = JvColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+            }
+            if (callout != null) {
                 Text(
-                    text = genres,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = callout,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = JvColors.Accent,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             val overviewModifier =
                 Modifier
                     .padding(0.dp)
-                    .height(headerOverviewHeight(overviewTwoLines))
+                    .height(headerOverviewHeight(true))
                     .width(440.dp)
             if (overview.isNotNullOrBlank()) {
                 Text(
                     text = overview,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = if (overviewTwoLines) 2 else 4,
+                    // Two lines on the home page: the picture keeps room to breathe
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = overviewModifier,
                 )
@@ -703,6 +827,45 @@ fun HomePageHeader(
             }
         }
     }
+}
+
+private const val TOP_COUNT = 10
+
+/**
+ * The rank of a trending card: a heavy numeral lit from above, tucked behind the card's left edge
+ */
+@Composable
+fun TopNumber(
+    number: Int,
+    cardHeight: Dp,
+    lit: Boolean,
+) {
+    val alpha by animateFloatAsState(if (lit) 1f else 0.32f, label = "top_number")
+    val density = LocalDensity.current
+    Text(
+        text = number.toString(),
+        style =
+            TextStyle(
+                fontFamily = Figtree,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = with(density) { (cardHeight * 0.82f).toSp() },
+                lineHeight = with(density) { (cardHeight * 0.82f).toSp() },
+                letterSpacing = (-0.07).em,
+                // Plain colour: a gradient shader over glyphs this big costs the TV's GPU on every frame
+                color = JvColors.Text,
+            ),
+        maxLines = 1,
+        modifier =
+            Modifier
+                .offset(x = 14.dp, y = cardHeight * 0.08f)
+                .graphicsLayer {
+                    this.alpha = alpha
+                    // Dimmed numerals are on screen all the time: the default strategy draws each one into its own
+                    // offscreen buffer on every frame, costly on a TV GPU. One plain glyph run looks the same with
+                    // its alpha applied directly
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                },
+    )
 }
 
 /**
@@ -843,6 +1006,19 @@ fun HomePageViewMoreCard(
         showTitle = viewOptions.showTitles,
     )
 }
+
+/** The kind of a home row for the lazy column's composition reuse */
+internal fun homeRowContentType(row: HomeRowLoadingState): Int =
+    when (row) {
+        is HomeRowLoadingState.Pending, is HomeRowLoadingState.Loading -> ROW_PLACEHOLDER
+        is HomeRowLoadingState.Error -> ROW_ERROR
+        is HomeRowLoadingState.Success -> if (row.items.isEmpty()) ROW_EMPTY else ROW_CARDS
+    }
+
+private const val ROW_PLACEHOLDER = 0
+private const val ROW_ERROR = 1
+private const val ROW_EMPTY = 2
+private const val ROW_CARDS = 3
 
 /**
  * The row to focus when the home page first loads: the first row with items, but only once every row above it

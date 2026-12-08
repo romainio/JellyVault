@@ -161,7 +161,10 @@ class UpdateChecker
                 if (it.isSuccessful) {
                     val result = Json.parseToJsonElement(it.body.string())
                     val name = result.jsonObject["name"]?.jsonPrimitive?.contentOrNull
-                    val version = Version.tryFromString(name)
+                    val tag = result.jsonObject["tag_name"]?.jsonPrimitive?.contentOrNull
+                    // Releases are named "JellyVault 1.3.0" and tagged "v1.3.0": the tag first, then a version inside
+                    // the name (an exact match on the name never succeeded, so no update was ever offered)
+                    val version = Version.tryFromString(tag) ?: Version.tryFind(name)
                     val publishedAt =
                         result.jsonObject["published_at"]?.jsonPrimitive?.contentOrNull
                     val body = result.jsonObject["body"]?.jsonPrimitive?.contentOrNull

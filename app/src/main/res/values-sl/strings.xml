@@ -3,8 +3,6 @@
     <string name="about">O aplikaciji</string>
     <string name="active_recordings">Aktivni posnetki</string>
     <string name="add_favorite">Dodaj med priljubljene</string>
-    <string name="add_server">Dodaj strežnik</string>
-    <string name="add_user">Dodaj uporabnika</string>
     <string name="audio">Zvok</string>
     <string name="birthplace">Rojstni kraj</string>
     <string name="bitrate">Bitna hitrost</string>
@@ -126,8 +124,6 @@
     <string name="voice_error_start_failed">Prepoznavanje glasu ni uspelo zagnati</string>
     <string name="voice_error_timeout">Časovna omejitev prepoznavanja glasu je potekla</string>
     <string name="retry">Poskusi znova</string>
-    <string name="select_server">Izberite strežnik</string>
-    <string name="select_user">Izberite uporabnika</string>
     <string name="show_debug_info">Prikaži informacije o odpravljanju napak</string>
     <string name="show_next_up_when">Pokaži naslednjo</string>
     <string name="show">Pokaži</string>
@@ -517,7 +513,6 @@
     <string name="volume_medium">Srednje</string>
     <string name="volume_high">Visoko</string>
     <string name="volume_full">Polno</string>
-    <string name="purple">Vijolično</string>
     <string name="orange">Oranžno</string>
     <string name="bold_blue">Krepko modro</string>
     <string name="black">Črno</string>

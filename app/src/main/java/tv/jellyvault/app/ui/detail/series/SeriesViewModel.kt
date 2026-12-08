@@ -67,7 +67,6 @@ import tv.jellyvault.app.ui.equalsNotNull
 import tv.jellyvault.app.ui.gt
 import tv.jellyvault.app.ui.launchDefault
 import tv.jellyvault.app.ui.launchIO
-import tv.jellyvault.app.ui.letNotEmpty
 import tv.jellyvault.app.ui.lt
 import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.showToast
@@ -215,9 +214,10 @@ class SeriesViewModel
 
                 if (seriesPageType == SeriesPageType.DETAILS) {
                     viewModelScope.launchIO {
-                        trailerService.getLocalTrailers(series).letNotEmpty { localTrailers ->
-                            _state.update { it.copy(trailers = localTrailers + remoteTrailers) }
-                        }
+                        // Jellyfin rarely has a trailer for a series: TMDB's then, so the Trailer button is there
+                        // whenever a trailer exists somewhere. It appears once found, without touching the focus
+                        val trailers = trailerService.getTrailersWithFallback(series, remoteTrailers)
+                        if (trailers != remoteTrailers) _state.update { it.copy(trailers = trailers) }
                     }
                     viewModelScope.launchIO {
                         val people = peopleFavorites.getPeopleFor(series)
@@ -246,6 +246,14 @@ class SeriesViewModel
                                     }
                             _state.update { it.copy(similar = similar) }
                         }
+                    }
+                    // The episode the play button resumes, named on it ("Resume S1 E4").
+                    // The episode row then opens on its season, scrolled to it
+                    viewModelScope.launchIO {
+                        val next = fetchNextUp()
+                        _state.update { it.copy(nextUp = next) }
+                        val seasonIndex = next?.let { seasonIndexOf(it, seasons) } ?: 0
+                        loadSeasonEpisodes(seasonIndex, next?.id, next?.indexNumber, describeFormat = true)
                     }
                 }
                 mediaManagementService.deletedItemFlow
@@ -279,6 +287,111 @@ class SeriesViewModel
                 viewModelScope.launchIO {
                     (state.value.seasons as? ApiRequestPager<*>)?.refresh()
                 }
+                if (seriesPageType == SeriesPageType.DETAILS) {
+                    // Back from the player: progress, checks and the episode to resume have changed
+                    refreshEpisodesAndNextUp()
+                }
+            }
+        }
+
+        private suspend fun fetchNextUp(): BaseItem? =
+            try {
+                api.tvShowsApi
+                    .getNextUp(seriesId = seriesId, fields = ItemRowFields)
+                    .content.items
+                    .firstOrNull()
+                    ?.let { BaseItem(it) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Could not get next up for %s", seriesId)
+                null
+            }
+
+        /** Position of [episode]'s season in [seasons], or 0 if it is not there */
+        private suspend fun seasonIndexOf(
+            episode: BaseItem,
+            seasons: List<BaseItem?>,
+        ): Int {
+            val seasonId = episode.data.seasonId
+            val seasonNumber = episode.data.parentIndexNumber
+            val index =
+                try {
+                    (seasons as? BlockingList<BaseItem?>)
+                        ?.indexOfBlocking { it != null && (it.id == seasonId || (seasonId == null && it.indexNumber == seasonNumber)) }
+                        ?: seasons.indexOfFirst { it?.id == seasonId }
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Could not find season of %s", episode.id)
+                    0
+                }
+            return index.coerceAtLeast(0)
+        }
+
+        private var seasonEpisodesJob: Job? = null
+
+        /**
+         * Title page: show the episodes of the season at [index] in the season switcher
+         */
+        fun selectSeason(index: Int) {
+            if (index == position.value.seasonTabIndex && state.value.episodes !is EpisodeList.Error) return
+            loadSeasonEpisodes(index, null, null)
+        }
+
+        /**
+         * Title page: load the episodes of the season at [index], scrolled to [episodeId] / [episodeNumber] if given.
+         * The season's extras are not loaded: the title page shows the series' own.
+         * With [describeFormat], the starting episode also gives the format chips and the audio and subtitle languages
+         */
+        private fun loadSeasonEpisodes(
+            index: Int,
+            episodeId: UUID?,
+            episodeNumber: Int?,
+            describeFormat: Boolean = false,
+        ) {
+            position.update { SeriesOverviewPosition(index, 0) }
+            _state.update { it.copy(episodes = EpisodeList.Loading) }
+            seasonEpisodesJob?.cancel()
+            seasonEpisodesJob =
+                viewModelScope.launchIO {
+                    val seasons = state.value.seasons
+                    val season =
+                        try {
+                            (seasons as? BlockingList<BaseItem?>)?.getBlocking(index) ?: seasons.getOrNull(index)
+                        } catch (ex: IndexOutOfBoundsException) {
+                            null
+                        }
+                    if (season == null) {
+                        _state.update { it.copy(episodes = EpisodeList.Error(message = "No season $index")) }
+                        return@launchIO
+                    }
+                    val episodes =
+                        try {
+                            loadEpisodesInternal(season.id, season.indexNumber, episodeId, episodeNumber)
+                        } catch (ex: CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            Timber.e(ex, "Error loading episodes for $seriesId for season ${season.id}")
+                            EpisodeList.Error(ex)
+                        }
+                    position.update { it.copy(episodeRowIndex = (episodes as? EpisodeList.Success)?.initialEpisodeIndex ?: 0) }
+                    _state.update { it.copy(episodes = episodes) }
+                    if (describeFormat && episodes is EpisodeList.Success) {
+                        episodes.episodes.getBlocking(episodes.initialEpisodeIndex)?.let { episode ->
+                            _state.update { it.copy(formatEpisode = episode) }
+                            lookUpChosenTracks(episode.id, episode)
+                        }
+                    }
+                }
+        }
+
+        /** Title page: reload the shown episodes (progress, checks) and the episode the play button names */
+        private fun refreshEpisodesAndNextUp() {
+            viewModelScope.launchIO {
+                (state.value.episodes as? EpisodeList.Success)?.episodes?.refresh()
+                val next = fetchNextUp()
+                _state.update { it.copy(nextUp = next) }
             }
         }
 
@@ -408,8 +521,11 @@ class SeriesViewModel
             listIndex: Int?,
         ) = viewModelScope.launch(JvDispatchers.IO + ExceptionHandler()) {
             favoriteWatchManager.setWatched(itemId, played)
-            listIndex?.let {
+            if (listIndex != null) {
                 refreshEpisode(itemId, listIndex)
+            } else if (seriesPageType == SeriesPageType.DETAILS) {
+                // An episode or a season marked from the title page: its checks and the play button change
+                refreshEpisodesAndNextUp()
             }
         }
 
@@ -462,6 +578,7 @@ class SeriesViewModel
             viewModelScope.launch(ExceptionHandler() + JvDispatchers.IO) {
                 favoriteWatchManager.setWatched(seriesId, played)
                 updateSeries()
+                if (seriesPageType == SeriesPageType.DETAILS) refreshEpisodesAndNextUp()
             }
 
         fun refreshEpisode(
@@ -625,6 +742,8 @@ class SeriesViewModel
                                 navigationManager.goBack()
                             } else {
                                 _state.update { it.copy(seasons = seasons) }
+                                // The deleted item may have been one of the shown episodes, or their season
+                                loadSeasonEpisodes(position.value.seasonTabIndex.coerceAtMost(seasons.lastIndex), null, null)
                             }
                         }
                     } else {
@@ -868,4 +987,7 @@ data class SeriesState(
     val canDeleteSeries: Boolean = false,
     val peopleInEpisode: PeopleInItem = PeopleInItem(),
     val chosenStreams: ChosenStreams? = null,
+    val nextUp: BaseItem? = null,
+    /** Title page: the episode whose file gives the format chips and the audio and subtitle languages */
+    val formatEpisode: BaseItem? = null,
 )

@@ -17,7 +17,6 @@ import tv.jellyvault.app.R
 import tv.jellyvault.app.ui.abbreviateNumber
 import tv.jellyvault.app.ui.detail.CardGridItem
 import tv.jellyvault.app.ui.detail.music.artistsString
-import tv.jellyvault.app.ui.detail.series.SeasonEpisodeIds
 import tv.jellyvault.app.ui.dot
 import tv.jellyvault.app.ui.formatDateTime
 import tv.jellyvault.app.ui.formatDuration
@@ -191,17 +190,7 @@ data class BaseItem(
                                         ?.roundMinutes
                                         ?.takeIf { it > Duration.ZERO }
                                         ?.let { add(JellyVaultApplication.instance.resources.formatDuration(it)) }
-                                    data.timeRemaining
-                                        ?.roundMinutes
-                                        ?.let {
-                                            val resources = JellyVaultApplication.instance.resources
-                                            add(
-                                                resources.getString(
-                                                    R.string.time_left,
-                                                    resources.formatDuration(it),
-                                                ),
-                                            )
-                                        }
+                                    // Time left is the accent line under the details ("Resume, 1h 14m left"), not here
                                 }
                             val shown = details.nonBlankDetails()
                             shown.forEachIndexed { index, string ->
@@ -218,8 +207,9 @@ data class BaseItem(
                                 append(it)
                             }
                         },
+                    // No "0,0" for titles nobody has rated yet
                     communityRating =
-                        data.communityRating?.let {
+                        data.communityRating?.takeIf { it > 0f }?.let {
                             buildAnnotatedString {
                                 dot()
                                 append(String.format(Locale.getDefault(), "%.1f", it))
@@ -261,31 +251,11 @@ data class BaseItem(
         val result =
             // Redirect episodes & seasons to their series if possible
             when (type) {
-                BaseItemKind.EPISODE -> {
-                    val seasonId = data.seasonId
+                // Episodes and seasons open their series page (Minuit design): it shows the seasons and episodes
+                // itself and opens on the episode to resume. The old episode page stays under a season's long press.
+                BaseItemKind.EPISODE, BaseItemKind.SEASON -> {
                     val seriesId = data.seriesId
-                    if (seasonId != null && seriesId != null) {
-                        Destination.SeriesOverview(
-                            seriesId,
-                            BaseItemKind.SERIES,
-                            SeasonEpisodeIds(seasonId, data.parentIndexNumber, id, indexNumber),
-                        )
-                    } else {
-                        Destination.MediaItem(this)
-                    }
-                }
-
-                BaseItemKind.SEASON -> {
-                    val seriesId = data.seriesId
-                    if (seriesId != null) {
-                        Destination.SeriesOverview(
-                            seriesId,
-                            BaseItemKind.SERIES,
-                            SeasonEpisodeIds(id, indexNumber, null, null),
-                        )
-                    } else {
-                        Destination.MediaItem(this)
-                    }
+                    if (seriesId != null) Destination.MediaItem(seriesId, BaseItemKind.SERIES) else Destination.MediaItem(this)
                 }
 
                 BaseItemKind.TV_CHANNEL -> {

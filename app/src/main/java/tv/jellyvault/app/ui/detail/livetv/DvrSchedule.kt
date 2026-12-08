@@ -254,7 +254,7 @@ fun DvrScheduleContent(
                 item {
                     Text(
                         text = stringResource(R.string.active_recordings),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth(),
                     )

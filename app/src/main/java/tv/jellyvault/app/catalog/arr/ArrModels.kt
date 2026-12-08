@@ -42,6 +42,26 @@ data class QueueRecord(
     val trackedDownloadState: String? = null,
     val errorMessage: String? = null,
     val statusMessages: List<QueueStatusMessage> = emptyList(),
+    /** Release name, and "hh:mm:ss" left as Radarr/Sonarr estimate it */
+    val title: String? = null,
+    val timeleft: String? = null,
+    /** Filled because the queue is asked with includeMovie / includeSeries */
+    val movie: QueueMedia? = null,
+    val series: QueueMedia? = null,
+)
+
+@Serializable
+data class QueueMedia(
+    val title: String? = null,
+    val year: Int? = null,
+    val tmdbId: Int? = null,
+    val images: List<ArrImage> = emptyList(),
+)
+
+@Serializable
+data class ArrImage(
+    val coverType: String? = null,
+    val remoteUrl: String? = null,
 )
 
 @Serializable

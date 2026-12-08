@@ -88,6 +88,7 @@ import tv.jellyvault.app.preferences.ShowNextUpWhen
 import tv.jellyvault.app.preferences.SkipSegmentBehavior
 import tv.jellyvault.app.preferences.UserPreferences
 import tv.jellyvault.app.preferences.enabled
+import tv.jellyvault.app.preferences.withStereoSound
 import tv.jellyvault.app.services.DatePlayedService
 import tv.jellyvault.app.services.DeviceProfileService
 import tv.jellyvault.app.services.ImageUrlService
@@ -119,6 +120,7 @@ import tv.jellyvault.app.util.TrackActivityPlaybackListener
 import tv.jellyvault.app.util.checkForSupport
 import tv.jellyvault.app.util.mpv.mpvDeviceProfile
 import tv.jellyvault.app.util.profile.Codec
+import tv.jellyvault.app.util.profile.streamDecisionSummary
 import tv.jellyvault.app.util.subtitleMimeTypes
 import tv.jellyvault.app.util.supportItemKinds
 import java.util.Date
@@ -179,6 +181,11 @@ class PlaybackViewModel
             )
 
         private val _state = MutableStateFlow(PlaybackState())
+
+        private val _stereoSound = MutableStateFlow(false)
+
+        /** Whether the stereo sound option (down-mix for TVs without a sound system) is on. */
+        val stereoSound: StateFlow<Boolean> = _stereoSound
         val state: StateFlow<PlaybackState> = _state
 
         internal lateinit var preferences: UserPreferences
@@ -289,6 +296,7 @@ class PlaybackViewModel
             musicService.stop()
             _state.update { it.copy(nextUp = null) }
             this.preferences = userPreferencesService.getCurrent()
+            _stereoSound.value = preferences.appPreferences.playbackPreferences.overrides.downmixStereo
             if (preferences.appPreferences.playbackPreferences.refreshRateSwitching) {
                 addCloseable { refreshRateService.resetRefreshRate() }
             }
@@ -613,6 +621,7 @@ class PlaybackViewModel
             positionMs: Long = 0,
             enableDirectPlay: Boolean = !this.forceTranscoding,
             enableDirectStream: Boolean = !this.forceTranscoding,
+            forceReload: Boolean = false,
         ): Unit =
             withContext(JvDispatchers.IO) {
                 val itemId = item.id
@@ -620,7 +629,7 @@ class PlaybackViewModel
                 trackChangeListener?.let { onMain { player.removeListener(it) } }
                 trackChangeListener = null
 
-                state.value.currentPlayback?.let { currentPlayback ->
+                state.value.currentPlayback?.takeUnless { forceReload }?.let { currentPlayback ->
                     if (currentPlayback.item.id == item.id &&
                         currentPlayback.playMethod == PlayMethod.DIRECT_PLAY &&
                         enableDirectPlay
@@ -726,6 +735,8 @@ class PlaybackViewModel
                             else -> throw Exception("No supported playback method")
                         }
                     Timber.i("Playback decision for $itemId: $transcodeType")
+                    // Shows whether the server converts the audio, to what and how many channels (to diagnose sound issues)
+                    Timber.i("Playback stream for $itemId: %s", streamDecisionSummary(source, audioIndex))
 
                     val externalSubtitleCount = source.externalSubtitlesCount
 
@@ -970,6 +981,46 @@ class PlaybackViewModel
                 }
             }
         }
+
+        /**
+         * Flips the stereo sound option from the player and reloads the stream at the same position,
+         * so both the server's stream choice (which codecs it may send) and the audio sink (decode
+         * and down-mix, or pass through) follow the new setting right away.
+         */
+        fun toggleStereoSound(): Job =
+            viewModelScope.launchIO {
+                val enabled = !_stereoSound.value
+                val updated = userPreferencesService.updateAppPreferences { it.withStereoSound(enabled) }
+                preferences = preferences.copy(appPreferences = updated)
+                _stereoSound.value = enabled
+                val overrides = updated.playbackPreferences.overrides
+                playerFactory.stereoDownmix.update(
+                    enabled = overrides.downmixStereo,
+                    voicesBoosted = overrides.dialogueBoost,
+                )
+                Timber.i("Stereo sound turned %s from the player", if (enabled) "on" else "off")
+
+                val currentPlayback = state.value.currentPlayback ?: return@launchIO
+                if (currentPlayer.value?.backend != PlayerBackend.EXO_PLAYER) return@launchIO
+                // Stopping resets the renderers, so the audio decoder and sink are rebuilt with the
+                // new setting instead of reusing a passthrough or multichannel configuration
+                val positionMs =
+                    onMain {
+                        val position = player.currentPosition
+                        player.stop()
+                        position
+                    }
+                changeStreams(
+                    item = currentItem.item,
+                    sourceId = currentPlayback.mediaSourceInfo.id,
+                    audioIndex = currentPlayback.audioIndex,
+                    subtitleIndex = currentPlayback.subtitleIndex,
+                    positionMs = positionMs,
+                    forceReload = true,
+                )
+                // prepare() keeps the play/pause state the user had
+                onMain { player.prepare() }
+            }
 
         fun changeSubtitleStream(index: Int): Job =
             viewModelScope.launchIO {

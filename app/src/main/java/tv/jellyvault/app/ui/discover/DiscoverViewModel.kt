@@ -29,6 +29,7 @@ import tv.jellyvault.app.catalog.tmdb.TmdbListType
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import tv.jellyvault.app.catalog.tmdb.TmdbSort
 import tv.jellyvault.app.catalog.toBaseItem
+import tv.jellyvault.app.catalog.trakt.TraktListKind
 import tv.jellyvault.app.data.ServerRepository
 import tv.jellyvault.app.data.model.BaseItem
 import tv.jellyvault.app.services.BackdropService
@@ -66,6 +67,11 @@ sealed interface DiscoverRowKind {
 
     data object WeeklyTop10 : DiscoverRowKind
 
+    /** A public Trakt list of this page's type; empty without a Trakt key */
+    data class Trakt(
+        val kind: TraktListKind,
+    ) : DiscoverRowKind
+
     /** A style of the shared catalog (see ShelfCatalog) */
     data class Shelf(
         val shelfId: String,
@@ -86,7 +92,7 @@ data class DiscoverRowSpec(
 )
 
 /**
- * Rows of the Films / Séries discovery page: continue watching from Jellyfin, then TMDB lists and genres
+ * Rows of the Movies / Series discovery page: continue watching from Jellyfin, then TMDB lists and genres
  */
 @HiltViewModel
 class DiscoverViewModel
@@ -110,11 +116,11 @@ class DiscoverViewModel
 
         private var mediaType: TmdbMediaType? = null
 
-        /** The settings the rows were built with: coming back after changing them reloads the page */
-        private var loadedWith: Pair<CatalogFilter, HiddenRows>? = null
+        /** The settings the rows were built with (a Trakt key entered counts): coming back after changing them reloads the page */
+        private var loadedWith: Triple<CatalogFilter, HiddenRows, Boolean>? = null
 
         fun init(mediaType: TmdbMediaType) {
-            val settings = CatalogFilter.current to HiddenRows.current
+            val settings = Triple(CatalogFilter.current, HiddenRows.current, catalogRepository.traktEnabled)
             if (this.mediaType == mediaType && loadedWith == settings) return
             this.mediaType = mediaType
             loadedWith = settings
@@ -174,6 +180,7 @@ class DiscoverViewModel
                             catalogRepository.isConfigured,
                             shelfPlan = plan,
                             showContinue = !HiddenRows.current.continueWatching,
+                            traktEnabled = catalogRepository.traktEnabled,
                         )
                     rowSpecs = specs
                     _rows.value = specs.map { HomeRowLoadingState.Pending(it.title) }
@@ -254,6 +261,10 @@ class DiscoverViewModel
                             catalogRepository.weeklyTop10Row().map { it.toBaseItem() }
                         }
 
+                        is DiscoverRowKind.Trakt -> {
+                            catalogRepository.traktRow(kind.kind, mediaType).map { it.toBaseItem() }
+                        }
+
                         is DiscoverRowKind.Shelf -> {
                             ShelfCatalog
                                 .byId(
@@ -312,7 +323,7 @@ class DiscoverViewModel
                     DiscoverRowKind.Query(TmdbDiscoverQuery(TmdbMediaType.TV, networkIds = ids, sort = TmdbSort.RATING, minVotes = 300)),
                     ResArgStringProvider(R.string.discover_platform_top_rated, name),
                 )
-                // The weekly top 10 opens the "Tendances séries" row
+                // The weekly top 10 opens the "Trending series" row
                 return listOf(
                     trending(listOf(NETFLIX), "Netflix"),
                     trending(HBO_MAX, "HBO Max"),
@@ -335,6 +346,7 @@ class DiscoverViewModel
                 today: LocalDate = LocalDate.now(),
                 shelfPlan: List<String> = emptyList(),
                 showContinue: Boolean = true,
+                traktEnabled: Boolean = false,
             ): List<DiscoverRowSpec> {
                 val continueRow =
                     DiscoverRowSpec(DiscoverRowKind.Continue, ResStringProvider(R.string.continue_watching)).takeIf { showContinue }
@@ -348,6 +360,23 @@ class DiscoverViewModel
                             ResStringProvider(if (movie) R.string.catalog_trending_movies else R.string.catalog_trending_series),
                         ),
                     )
+                    // Other audiences next to TMDB's trending: what Trakt users watch and wait for
+                    if (traktEnabled) {
+                        add(
+                            DiscoverRowSpec(
+                                DiscoverRowKind.Trakt(TraktListKind.TRENDING),
+                                ResStringProvider(R.string.discover_trakt_trending),
+                            ),
+                        )
+                        add(
+                            DiscoverRowSpec(
+                                DiscoverRowKind.Trakt(TraktListKind.ANTICIPATED),
+                                ResStringProvider(
+                                    if (movie) R.string.discover_anticipated_movies else R.string.discover_anticipated_series,
+                                ),
+                            ),
+                        )
+                    }
                     add(DiscoverRowSpec(DiscoverRowKind.ForYou, ResStringProvider(R.string.discover_for_you_row)))
                     repeat(
                         Recommender.BECAUSE_ROWS,

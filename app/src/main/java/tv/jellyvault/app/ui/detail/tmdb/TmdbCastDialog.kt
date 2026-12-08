@@ -73,7 +73,7 @@ private fun TmdbCastRow(
                             } else {
                                 Text(
                                     text = member.name.take(1),
-                                    style = MaterialTheme.typography.headlineMedium,
+                                    style = MaterialTheme.typography.headlineSmall,
                                 )
                             }
                         }
@@ -103,7 +103,7 @@ private fun TmdbCastRow(
 }
 
 /**
- * Cast of a TMDB title, opened from the « … » menu
+ * Cast of a TMDB title, opened from the More menu
  */
 @Composable
 fun TmdbCastDialog(

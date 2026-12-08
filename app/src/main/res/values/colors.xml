@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Minuit ground, same as JvColors.Night: the system splash and the window are painted in it so the start-up
+         intro fades in without a jump in colour -->
+    <color name="jv_night">#02071D</color>
+</resources>

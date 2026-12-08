@@ -22,3 +22,10 @@
 -keep class androidx.media3.ui.SubtitlePainter {
   private final float outlineWidth;
 }
+
+# The stereo sound option asks the optional FFmpeg module (when bundled) which audio formats it decodes
+-keep class androidx.media3.decoder.ffmpeg.FfmpegLibrary {
+  public static boolean isAvailable();
+  public static boolean supportsFormat(java.lang.String);
+}
+-dontwarn androidx.media3.decoder.ffmpeg.**

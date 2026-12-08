@@ -89,7 +89,6 @@ object Cards {
     const val HEIGHT_LIVE_TV = 96
     val heightEpisode = HEIGHT_EPISODE.dp
     val playedPercentHeight = 6.dp
-    val serverUserCircle = height2x3 * .75f
 }
 
 object AspectRatios {

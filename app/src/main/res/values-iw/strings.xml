@@ -3,8 +3,6 @@
     <string name="about">אודות</string>
     <string name="active_recordings">הקלטות פעילות</string>
     <string name="add_favorite">הוספה למועדפים</string>
-    <string name="add_server">הוסף שרת</string>
-    <string name="add_user">הוסף משתמש</string>
     <string name="audio">שמע</string>
     <string name="birthplace">מקום לידה</string>
     <string name="bitrate">קצב נתונים</string>
@@ -30,11 +28,9 @@
     <string name="disabled">מושבת</string>
     <string name="born">נולד</string>
     <string name="choose_stream">בחר %1$s</string>
-    <string name="select_server">בחר שרת</string>
     <string name="discovered_servers">שרתים שנמצאו</string>
     <string name="searching">מחפש…</string>
     <string name="enter_server_address">הזן כתובת שרת</string>
-    <string name="select_user">בחר משתמש</string>
     <string name="switch_servers">החלף שרתים</string>
     <string name="search">חיפוש</string>
     <string name="home">דף הבית</string>
@@ -67,7 +63,6 @@
     <string name="volume_medium">בינוני</string>
     <string name="volume_high">גבוה</string>
     <string name="volume_full">מלא</string>
-    <string name="purple">סגול</string>
     <string name="orange">כתום</string>
     <string name="black">שחור</string>
     <string name="white">לבן</string>

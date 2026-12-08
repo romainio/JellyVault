@@ -95,7 +95,7 @@ class SwitchUserViewModel
                         )
                     }
                 } catch (ex: Exception) {
-                    Timber.e(ex, "Error fetching users for server $server")
+                    Timber.e(ex, "Error fetching users for server ${server.id}")
                     _state.update {
                         it.copy(
                             loading = LoadingState.Error(ex),
@@ -122,7 +122,7 @@ class SwitchUserViewModel
                 } catch (_: CancellationException) {
                     // no-op, user may have canceled
                 } catch (ex: Exception) {
-                    Timber.w(ex, "Error checking quick connect for server ${server.url}")
+                    Timber.w(ex, "Error checking quick connect for server ${server.id}")
                     _state.update { it.copy(quickConnectEnabled = false) }
                 }
             }

@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -42,6 +43,8 @@ import tv.jellyvault.app.preferences.PlayerBackend
 import tv.jellyvault.app.preferences.get
 import tv.jellyvault.app.services.hilt.AuthOkHttpClient
 import tv.jellyvault.app.util.JvDispatchers
+import tv.jellyvault.app.util.audio.StereoDownmixSettings
+import tv.jellyvault.app.util.audio.buildStereoAwareAudioSink
 import java.lang.reflect.Constructor
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,6 +62,13 @@ class PlayerFactory
         @Volatile
         var currentPlayer: Player? = null
             private set
+
+        /**
+         * Stereo sound options read by the video player's audio sink. Kept here (one video player
+         * at a time) so the player screen can flip them and reload the stream without rebuilding
+         * the player.
+         */
+        val stereoDownmix = StereoDownmixSettings()
 
         suspend fun createVideoPlayer(
             backend: PlayerBackend,
@@ -101,10 +111,14 @@ class PlayerFactory
                                 MediaExtensionStatus.MES_DISABLED -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
                                 else -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
                             }
+                        stereoDownmix.update(
+                            enabled = prefs.overrides.downmixStereo,
+                            voicesBoosted = prefs.overrides.dialogueBoost,
+                        )
                         val dataSourceFactory = DefaultDataSource.Factory(context)
                         val extractorsFactory = createExtractorsFactory()
                         var renderersFactory: RenderersFactory =
-                            JvRenderersFactory(context, decodeAv1)
+                            JvRenderersFactory(context, decodeAv1, stereoDownmix)
                                 .setEnableDecoderFallback(true)
                                 .setExtensionRendererMode(rendererMode)
 
@@ -262,7 +276,26 @@ data class PlayerCreation(
 class JvRenderersFactory(
     context: Context,
     private val av1Enabled: Boolean,
+    private val stereoDownmix: StereoDownmixSettings? = null,
 ) : DefaultRenderersFactory(context) {
+    /**
+     * The video player gets a sink that can force stereo PCM (see [buildStereoAwareAudioSink]);
+     * the music player keeps the stock sink.
+     */
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioOutputPlaybackParams: Boolean,
+    ): AudioSink? {
+        val settings = stereoDownmix ?: return super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
+        return buildStereoAwareAudioSink(
+            context = context,
+            settings = settings,
+            enableFloatOutput = enableFloatOutput,
+            enableAudioOutputPlaybackParameters = enableAudioOutputPlaybackParams,
+        )
+    }
+
     @OptIn(ExperimentalApi::class)
     override fun buildVideoRenderers(
         context: Context,

@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,14 +37,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import androidx.tv.material3.surfaceColorAtElevation
 import coil3.SingletonImageLoader
@@ -75,10 +84,16 @@ import tv.jellyvault.app.ui.indexOfFirstOrNull
 import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.playOnClickSound
 import tv.jellyvault.app.ui.playSoundOnFocus
+import tv.jellyvault.app.ui.preferences.external.ExternalKeyPreference
+import tv.jellyvault.app.ui.preferences.external.ExternalSource
 import tv.jellyvault.app.ui.preferences.subtitle.SubtitleSettings
 import tv.jellyvault.app.ui.setup.ReleaseNotes
 import tv.jellyvault.app.ui.setup.UpdateViewModel
 import tv.jellyvault.app.ui.showToast
+import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvShapes
+import tv.jellyvault.app.ui.theme.jv.profileBrush
+import tv.jellyvault.app.ui.theme.jv.profileColor
 import tv.jellyvault.app.ui.tryRequestFocus
 import tv.jellyvault.app.util.DataLoadingState
 import tv.jellyvault.app.util.ExceptionHandler
@@ -93,6 +108,8 @@ fun PreferencesContent(
     viewModel: PreferencesViewModel = hiltViewModel(),
     updateVM: UpdateViewModel = hiltViewModel(),
     onFocus: (Int, Int) -> Unit = { _, _ -> },
+    /** Category picked on the left of the settings page: the list scrolls to its group */
+    scrollToGroup: Int = -1,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -141,16 +158,7 @@ fun PreferencesContent(
             updateState.release?.version?.isGreaterThan(installedVersion) ?: false
         }
 
-    val prefList =
-        when (preferenceScreenOption) {
-            PreferenceScreenOption.BASIC -> basicPreferences
-            PreferenceScreenOption.ADVANCED -> advancedPreferences
-            PreferenceScreenOption.EXO_PLAYER -> ExoPlayerPreferences
-            PreferenceScreenOption.MPV -> MpvPreferences
-            PreferenceScreenOption.SCREENSAVER -> screensaverPreferences
-            PreferenceScreenOption.SKIP_SEGMENTS -> SkipSegmentPreferences
-            PreferenceScreenOption.EXPERIMENTAL -> experimentalPreferences
-        }
+    val prefList = preferenceScreenOption.groups
     val screenTitle =
         when (preferenceScreenOption) {
             PreferenceScreenOption.BASIC -> R.string.settings
@@ -166,6 +174,21 @@ fun PreferencesContent(
     LaunchedEffect(Unit) {
         // Forces the animated to trigger
         visible = true
+    }
+    LaunchedEffect(scrollToGroup) {
+        if (scrollToGroup in prefList.indices) {
+            val before = prefList.take(scrollToGroup).sumOf { 1 + it.visiblePreferences(preferences).size }
+            state.animateScrollToItem(
+                before +
+                    if (UpdateChecker.ACTIVE && preferenceScreenOption == PreferenceScreenOption.BASIC && preferences.autoCheckForUpdates &&
+                        updateAvailable
+                    ) {
+                        1
+                    } else {
+                        0
+                    },
+            )
+        }
     }
 
     LaunchedEffect(preferences.playbackPreferences.playerBackend) {
@@ -199,18 +222,23 @@ fun PreferencesContent(
         LaunchedEffect(Unit) {
             focusRequester.tryRequestFocus()
         }
+        // A glass panel, like the rest of the Minuit design
         Column(
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)),
+            modifier =
+                Modifier
+                    .padding(vertical = 16.dp)
+                    .clip(JvShapes.Panel)
+                    .background(JvColors.Surface.copy(alpha = 0.92f))
+                    .border(1.dp, JvColors.Glass, JvShapes.Panel),
         ) {
             Text(
                 text = stringResource(screenTitle),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(start = 24.dp, top = 20.dp, bottom = 4.dp),
             )
             LazyColumn(
                 state = state,
@@ -247,8 +275,8 @@ fun PreferencesContent(
                     item {
                         Text(
                             text = stringResource(group.title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = JvColors.TextMuted,
                             textAlign = TextAlign.Start,
                             modifier =
                                 Modifier
@@ -291,6 +319,16 @@ fun PreferencesContent(
                                 }
                             }
                             when (pref) {
+                                AppPreference.SwitchProfile -> {
+                                    ClickPreference(
+                                        title = stringResource(pref.title),
+                                        onClick = { viewModel.switchProfile() },
+                                        summary = currentUser?.name,
+                                        interactionSource = interactionSource,
+                                        modifier = focusModifier,
+                                    )
+                                }
+
                                 AppPreference.InstalledVersion -> {
                                     ClickPreference(
                                         title = stringResource(R.string.installed_version),
@@ -463,6 +501,14 @@ fun PreferencesContent(
                                         },
                                         modifier = focusModifier,
                                         summary = pref.summary(context, null),
+                                        interactionSource = interactionSource,
+                                    )
+                                }
+
+                                AppPreference.TraktKey, AppPreference.MdbListKey -> {
+                                    ExternalKeyPreference(
+                                        source = if (pref == AppPreference.TraktKey) ExternalSource.TRAKT else ExternalSource.MDBLIST,
+                                        modifier = focusModifier,
                                         interactionSource = interactionSource,
                                     )
                                 }
@@ -746,9 +792,27 @@ fun PreferencesPage(
     preferenceScreenOption: PreferenceScreenOption,
     modifier: Modifier = Modifier,
 ) {
+    var scrollToGroup by remember { mutableIntStateOf(-1) }
     Box(
         modifier = modifier.background(MaterialTheme.colorScheme.background),
     ) {
+        // A screen with several sections (main and advanced settings, screensaver): who you are and the sections on the
+        // left, the list on the right. A screen with a single section shows its list centred instead of leaving half
+        // of the screen empty
+        val groups = preferenceScreenOption.groups
+        val withSections = groups.size > 1
+        if (withSections) {
+            SettingsSide(
+                groups = groups.map { it.title },
+                onFocusGroup = { scrollToGroup = it },
+                modifier =
+                    Modifier
+                        .fillMaxWidth(.32f)
+                        .fillMaxHeight()
+                        .align(Alignment.TopStart)
+                        .padding(start = 32.dp, top = 24.dp),
+            )
+        }
         when (preferenceScreenOption) {
             PreferenceScreenOption.BASIC,
             PreferenceScreenOption.ADVANCED,
@@ -762,17 +826,91 @@ fun PreferencesPage(
                     initialPreferences,
                     preferenceScreenOption,
                     Modifier
-                        .fillMaxWidth(.4f)
+                        .fillMaxWidth(.62f)
                         .fillMaxHeight()
-                        .align(Alignment.TopEnd),
+                        .align(if (withSections) Alignment.TopEnd else Alignment.TopCenter)
+                        .padding(end = if (withSections) 24.dp else 0.dp),
+                    scrollToGroup = scrollToGroup,
                 )
             }
         }
     }
 }
 
+/** The groups of preferences a settings screen lists, in order */
+private val PreferenceScreenOption.groups: List<PreferenceGroup<AppPreferences>>
+    get() =
+        when (this) {
+            PreferenceScreenOption.BASIC -> basicPreferences
+            PreferenceScreenOption.ADVANCED -> advancedPreferences
+            PreferenceScreenOption.EXO_PLAYER -> ExoPlayerPreferences
+            PreferenceScreenOption.MPV -> MpvPreferences
+            PreferenceScreenOption.SCREENSAVER -> screensaverPreferences
+            PreferenceScreenOption.SKIP_SEGMENTS -> SkipSegmentPreferences
+            PreferenceScreenOption.EXPERIMENTAL -> experimentalPreferences
+        }
+
 data class CacheUsage(
     val imageMemoryUsed: Long,
     val imageMemoryMax: Long,
     val imageDiskUsed: Long,
 )
+
+/** Preferences of a group as shown now (conditional ones included) */
+private fun PreferenceGroup<AppPreferences>.visiblePreferences(prefs: AppPreferences) =
+    preferences + conditionalPreferences.filter { it.condition.invoke(prefs) }.map { it.preferences }.flatten()
+
+@Composable
+private fun SettingsSide(
+    groups: List<Int>,
+    onFocusGroup: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PreferencesViewModel = hiltViewModel(),
+) {
+    val user by viewModel.currentUser.collectAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(bottom = 16.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(40.dp).clip(JvShapes.Landscape).background(profileBrush(profileColor(user?.id))),
+            ) {
+                Text(
+                    text = user?.name?.firstOrNull()?.uppercase() ?: "",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = JvColors.Text,
+                )
+            }
+            Column {
+                Text(text = user?.name ?: "", style = MaterialTheme.typography.titleLarge, color = JvColors.Text)
+                Text(text = stringResource(R.string.profile), style = MaterialTheme.typography.bodySmall, color = JvColors.TextMuted)
+            }
+        }
+        groups.forEachIndexed { index, title ->
+            Surface(
+                onClick = { onFocusGroup(index) },
+                shape = ClickableSurfaceDefaults.shape(JvShapes.Button),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                colors =
+                    ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = JvColors.TextSecondary,
+                        focusedContainerColor = JvColors.Text,
+                        focusedContentColor = JvColors.Night,
+                    ),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                        .onFocusChanged { if (it.isFocused) onFocusGroup(index) },
+            ) {
+                Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                    Text(text = stringResource(title), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                }
+            }
+        }
+    }
+}

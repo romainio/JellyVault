@@ -28,6 +28,7 @@ import tv.jellyvault.app.ui.components.ErrorMessage
 import tv.jellyvault.app.ui.components.GridClickActions
 import tv.jellyvault.app.ui.components.KeyedTabbedPage
 import tv.jellyvault.app.ui.components.LoadingPage
+import tv.jellyvault.app.ui.components.LoadingSkeleton
 import tv.jellyvault.app.ui.components.defaultViewOptions
 import tv.jellyvault.app.ui.components.rememberContextMenu
 import tv.jellyvault.app.ui.data.rememberSortOptions
@@ -52,7 +53,7 @@ fun FavoritesPage(
         FavoritesLoadingState.Loading,
         FavoritesLoadingState.Pending,
         -> {
-            LoadingPage(modifier)
+            LoadingPage(modifier, skeleton = LoadingSkeleton.GRID)
         }
 
         FavoritesLoadingState.NoFavorites -> {

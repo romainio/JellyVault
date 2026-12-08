@@ -5,8 +5,6 @@
     <string name="chapters">Kapitel</string>
     <string name="bitrate">Bitström</string>
     <string name="active_recordings">Aktiva inspelningar</string>
-    <string name="add_server">Lägg till server</string>
-    <string name="add_user">Lägg till användare</string>
     <string name="birthplace">Födelseort</string>
     <string name="clear_image_cache">Rensa bildcache</string>
     <string name="community_rating">Användarbetyg</string>
@@ -51,8 +49,6 @@
     <string name="save">Spara</string>
     <string name="search">Sök</string>
     <string name="searching">Söker…</string>
-    <string name="select_server">Välj server</string>
-    <string name="select_user">Välj användare</string>
     <string name="show_debug_info">Visa felsökningsinfo</string>
     <string name="show_next_up_when">Visa nästa</string>
     <string name="show">Visa</string>
@@ -308,7 +304,6 @@
     <string name="light_gray">Ljusgrå</string>
     <string name="dark_gray">Mörkgrå</string>
     <string name="yellow">Gul</string>
-    <string name="purple">Lila</string>
     <string name="black">Svart</string>
     <string name="for_all_ages">För alla åldrar</string>
     <string name="up_to_age">Upp till %s år</string>

@@ -3,19 +3,12 @@ package tv.jellyvault.app.ui.detail.tmdb
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -26,11 +19,13 @@ import tv.jellyvault.app.R
 import tv.jellyvault.app.catalog.BrowseTarget
 import tv.jellyvault.app.catalog.tmdb.TmdbDetails
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
-import tv.jellyvault.app.ui.components.DialogItem
-import tv.jellyvault.app.ui.components.DialogPopup
-import tv.jellyvault.app.ui.components.ExpandablePlayButton
+import tv.jellyvault.app.data.model.BaseItem
+import tv.jellyvault.app.ui.components.MoreButton
+import tv.jellyvault.app.ui.components.OptionRow
+import tv.jellyvault.app.ui.components.OptionsSheet
 import tv.jellyvault.app.ui.components.ScrollableDialog
 import tv.jellyvault.app.ui.formatDuration
+import tv.jellyvault.app.ui.theme.jv.JvIcons
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -57,7 +52,7 @@ sealed interface TmdbMoreEntry {
 }
 
 /**
- * Entries of the « … » menu of a TMDB detail page, empty parts left out
+ * Entries of the More menu of a TMDB detail page, empty parts left out
  */
 fun tmdbMoreEntries(
     details: TmdbDetails,
@@ -131,7 +126,8 @@ private fun InfoRow(
 }
 
 /**
- * Round « … » button of the TMDB detail page and the dialogs it opens
+ * ⋯ More button of the TMDB detail page: the same square button and options sheet as the Jellyfin title pages.
+ * A title already in the library also gets its watched and favorite toggles there.
  */
 @Composable
 fun TmdbMoreButton(
@@ -139,69 +135,92 @@ fun TmdbMoreButton(
     owned: Boolean,
     onOpenJellyfinPage: () -> Unit,
     onBrowse: (BrowseTarget) -> Unit,
+    modifier: Modifier = Modifier,
+    /** The library's movie or series, with its user data, when the title is in the library */
+    ownedTitle: BaseItem? = null,
+    onToggleWatched: () -> Unit = {},
+    onToggleFavorite: () -> Unit = {},
+    /** Line under the list (where a request goes) */
+    note: String? = null,
 ) {
     var showMore by remember { mutableStateOf(false) }
     var showCast by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val movie = details.item.mediaType == TmdbMediaType.MOVIE
-    // Same « More » button as the Jellyfin page
-    ExpandablePlayButton(
-        title = R.string.tmdb_more,
-        resume = Duration.ZERO,
-        icon = Icons.Default.MoreVert,
+    MoreButton(
+        title = stringResource(R.string.tmdb_more),
         onClick = { showMore = true },
+        modifier = modifier,
     )
     if (showMore) {
-        DialogPopup(
-            showDialog = true,
-            title = details.item.title,
-            dialogItems =
-                tmdbMoreEntries(details, owned).map { entry ->
+        fun close(then: () -> Unit): () -> Unit =
+            {
+                showMore = false
+                then()
+            }
+        val rows =
+            buildList {
+                ownedTitle?.let { title ->
+                    add(
+                        OptionRow(
+                            resources.getString(if (title.played) R.string.mark_unwatched else R.string.mark_watched),
+                            JvIcons.Check,
+                            onClick = close(onToggleWatched),
+                        ),
+                    )
+                    add(
+                        OptionRow(
+                            resources.getString(if (title.favorite) R.string.remove_favorite else R.string.add_favorite),
+                            if (title.favorite) JvIcons.Check else JvIcons.Plus,
+                            onClick = close(onToggleFavorite),
+                        ),
+                    )
+                }
+                tmdbMoreEntries(details, owned).forEach { entry ->
                     when (entry) {
                         TmdbMoreEntry.Cast -> {
-                            DialogItem(
-                                context.getString(R.string.tmdb_cast),
-                                Icons.Default.Person,
-                                dismissOnClick = true,
-                            ) { showCast = true }
+                            add(OptionRow(resources.getString(R.string.tmdb_cast), JvIcons.Person, onClick = close { showCast = true }))
                         }
 
                         is TmdbMoreEntry.Saga -> {
-                            DialogItem(
-                                context.getString(R.string.tmdb_saga_format, details.collection?.name.orEmpty()),
-                                Icons.AutoMirrored.Filled.List,
-                                dismissOnClick = true,
-                            ) { onBrowse(entry.target) }
+                            add(
+                                OptionRow(
+                                    resources.getString(R.string.jv_options_saga),
+                                    JvIcons.List,
+                                    value = details.collection?.name,
+                                    onClick = close { onBrowse(entry.target) },
+                                ),
+                            )
                         }
 
                         is TmdbMoreEntry.Studio -> {
-                            DialogItem(
-                                if (movie) {
-                                    context.getString(R.string.tmdb_studio_format, details.studio?.name.orEmpty())
-                                } else {
-                                    context.getString(R.string.tmdb_network_format, details.network?.name.orEmpty())
-                                },
-                                Icons.Default.Home,
-                                dismissOnClick = true,
-                            ) { onBrowse(entry.target) }
-                        }
-
-                        TmdbMoreEntry.JellyfinPage -> {
-                            DialogItem(
-                                context.getString(R.string.tmdb_full_page),
-                                Icons.AutoMirrored.Filled.ArrowForward,
-                                dismissOnClick = true,
-                            ) { onOpenJellyfinPage() }
+                            add(
+                                OptionRow(
+                                    resources.getString(if (movie) R.string.jv_options_studio else R.string.jv_options_network),
+                                    JvIcons.Building,
+                                    value = if (movie) details.studio?.name else details.network?.name,
+                                    onClick = close { onBrowse(entry.target) },
+                                ),
+                            )
                         }
 
                         TmdbMoreEntry.Info -> {
-                            DialogItem(context.getString(R.string.tmdb_info), Icons.Default.Info, dismissOnClick = true) { showInfo = true }
+                            add(OptionRow(resources.getString(R.string.tmdb_info), JvIcons.Info, onClick = close { showInfo = true }))
+                        }
+
+                        TmdbMoreEntry.JellyfinPage -> {
+                            add(OptionRow(resources.getString(R.string.tmdb_full_page), JvIcons.Arrow, onClick = close(onOpenJellyfinPage)))
                         }
                     }
-                },
+                }
+            }
+        OptionsSheet(
+            title = resources.getString(R.string.jv_options_title),
+            caption = details.item.title,
+            entries = rows,
+            note = note,
             onDismissRequest = { showMore = false },
-            waitToLoad = false,
         )
     }
     if (showCast) TmdbCastDialog(details.cast) { showCast = false }

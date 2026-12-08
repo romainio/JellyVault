@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -67,11 +68,18 @@ private fun Title(
     title: String?,
     modifier: Modifier = Modifier,
 ) {
+    // Long titles step down a size and wrap on two lines inside the logo's height
+    val long = (title?.length ?: 0) > LONG_TITLE
     Text(
         text = title ?: "",
         color = MaterialTheme.colorScheme.onSurface,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.SemiBold,
+        style =
+            if (long) {
+                MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp, lineHeight = 33.sp)
+            } else {
+                MaterialTheme.typography.headlineMedium
+            },
+        fontWeight = FontWeight.Bold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
@@ -138,3 +146,5 @@ fun SimpleTitleOrLogo(
         }
     }
 }
+
+private const val LONG_TITLE = 22

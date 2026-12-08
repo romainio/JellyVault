@@ -151,7 +151,7 @@ class SwitchServerViewModel
                             .content
                     ServerConnectionStatus.Success(systemInfo)
                 } catch (ex: TimeoutException) {
-                    Timber.w(ex, "timeout checking server ${server.url}")
+                    Timber.w(ex, "timeout checking server ${server.id}")
                     val cause = ex.cause
                     if (cause is java.net.ConnectException) {
                         ServerConnectionStatus.Error("${cause.localizedMessage}")
@@ -159,7 +159,7 @@ class SwitchServerViewModel
                         ServerConnectionStatus.Error(ex.localizedMessage)
                     }
                 } catch (ex: Exception) {
-                    Timber.w(ex, "Error checking server ${server.url}")
+                    Timber.w(ex, "Error checking server ${server.id}")
                     ServerConnectionStatus.Error(ex.localizedMessage)
                 }
             updateServerState(server, result)
@@ -218,7 +218,9 @@ class SwitchServerViewModel
                             if (showToast) showToast(context, msg)
                         }
                     } else {
-                        Timber.w("Error connecting with %s: %s", inputUrl, scores)
+                        // The addresses tried stay out of release logs, which users may paste in a public issue
+                        Timber.d("Error connecting with %s: %s", inputUrl, scores)
+                        Timber.w("No usable server at the entered address (%d candidates)", scores.size)
                         // No good server candidate
                         val errors =
                             scores.joinToString("\n") {
@@ -247,7 +249,7 @@ class SwitchServerViewModel
                         if (showToast) showToast(context, message)
                     }
                 } catch (ex: Exception) {
-                    Timber.w(ex, "Error creating API for $inputUrl")
+                    Timber.w(ex, "Error creating API for the entered address")
                     _state.update { it.copy(addServerState = LoadingState.Error(exception = ex)) }
                     if (showToast) showToast(context, context.getString(R.string.jv_error_server_connect))
                 }

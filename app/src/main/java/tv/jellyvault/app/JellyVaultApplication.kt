@@ -18,6 +18,7 @@ import org.acra.ktx.initAcra
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.model.ServerVersion
 import timber.log.Timber
+import tv.jellyvault.app.util.JvStartup
 import javax.inject.Inject
 
 @OptIn(ExperimentalComposeRuntimeApi::class)
@@ -54,7 +55,9 @@ class JellyVaultApplication :
     }
 
     override fun onCreate() {
-        super.onCreate()
+        JvStartup.mark("app.onCreate")
+        // The Hilt singleton component is built in super.onCreate
+        JvStartup.section("app.hilt") { super.onCreate() }
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
                 StrictMode.ThreadPolicy
@@ -107,6 +110,7 @@ class JellyVaultApplication :
             reportSendSuccessToast = "Sent crash report!"
         }
         ACRA.errorReporter.putCustomData("SDK_INT", Build.VERSION.SDK_INT.toString())
+        JvStartup.mark("app.created")
     }
 
     @Inject

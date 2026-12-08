@@ -5,8 +5,6 @@
     <string name="about">About</string>
     <string name="active_recordings">Active Recordings</string>
     <string name="add_favorite">Favorite</string>
-    <string name="add_server">Add Server</string>
-    <string name="add_user">Add User</string>
     <string name="audio">Audio</string>
     <string name="birthplace">Birthplace</string>
     <string name="bitrate">Bitrate</string>
@@ -152,8 +150,9 @@
     <string name="voice_error_start_failed">Failed to start voice recognition</string>
     <string name="voice_error_timeout">Voice recognition timed out</string>
     <string name="retry">Retry</string>
-    <string name="select_server">Select Server</string>
-    <string name="select_user">Select User</string>
+    <string name="jv_who_is_watching">Who\'s watching?</string>
+    <string name="jv_which_server">Which server?</string>
+    <string name="jv_add">Add</string>
     <string name="show_debug_info">Show debug info</string>
     <string name="show_next_up_when">Show next up</string>
     <string name="show">Show</string>
@@ -353,7 +352,10 @@
     <string name="combine_continue_next"><![CDATA[Combine Continue Watching & Next Up]]></string>
     <string name="direct_play_ass">Use libass for ASS subtitles</string>
     <string name="direct_play_pgs">Direct play PGS subtitles</string>
-    <string name="downmix_stereo">Always downmix to stereo</string>
+    <string name="downmix_stereo">Stereo sound (TV without a sound system)</string>
+    <string name="downmix_stereo_summary">Mixes 5.1 and 7.1 down to stereo while keeping voices clearly audible</string>
+    <string name="dialogue_boost">Boost voices</string>
+    <string name="dialogue_boost_summary">Pushes dialogue further in front of music and effects in 5.1 and 7.1 films</string>
     <string name="ffmpeg_extension_pref">Use FFmpeg decoder module</string>
     <string name="global_content_scale">Default content scale</string>
     <string name="install_update">Install update</string>
@@ -619,13 +621,13 @@
         <item>@string/volume_full</item>
     </string-array>
 
-    <string name="purple">Purple</string>
+    <string name="theme_midnight">Midnight</string>
     <string name="orange">Orange</string>
     <string name="bold_blue">Bold Blue</string>
     <string name="black">Black</string>
     <string name="brown">Brown</string>
     <string-array name="app_theme_colors">
-        <item>@string/purple</item>
+        <item>@string/theme_midnight</item>
         <item>@string/blue</item>
         <item>@string/green</item>
         <item>@string/orange</item>
@@ -973,7 +975,6 @@
     <string name="tmdb_choose_seasons">Choose…</string>
     <string name="tmdb_season_episodes">%1$s · %2$d episodes</string>
     <string name="tmdb_details_error">Could not load details</string>
-    <string name="tmdb_runtime">%1$dh%2$02d</string>
     <string name="arr_error_basic_auth">Access refused by the server in front of %1$s (access username or password)</string>
     <string name="arr_error_invalid_settings">Invalid %1$s settings (URL or key)</string>
     <string name="tmdb_season_number">Season %1$d</string>
@@ -985,17 +986,14 @@
     <string name="my_library">My library</string>
     <string name="my_library_movies">Movies</string>
     <string name="my_library_series">Series</string>
-    <string name="search_on_tmdb">On TMDB</string>
     <string name="discover_genre_empty">No titles in this genre</string>
     <string name="my_library_empty">No movies or series library on your server</string>
     <string name="tmdb_all_seasons_requested">Every season is already requested</string>
-    <string name="tmdb_rating">★ %1$.1f</string>
     <plurals name="tmdb_seasons">
         <item quantity="one">%1$d season</item>
         <item quantity="other">%1$d seasons</item>
     </plurals>
     <string name="browse_new">New</string>
-    <string name="browse_gems">Hidden gems</string>
     <string name="browse_classics">Classics</string>
     <string name="browse_all_titles">All titles</string>
     <string name="browse_saga_all">All the movies</string>
@@ -1011,9 +1009,9 @@
     <string name="catalog_settings">Catalog</string>
     <string name="catalog_min_year">Oldest titles suggested</string>
     <string name="catalog_popularity">How well known</string>
-    <string name="show_continue_watching_rows">Show « Continue watching »</string>
+    <string name="show_continue_watching_rows">Show “Continue watching”</string>
     <string name="show_continue_watching_rows_on">On the home page and the Movies and Series pages</string>
-    <string name="show_recently_added_rows">Show « Recently added »</string>
+    <string name="show_recently_added_rows">Show “Recently added”</string>
     <string name="show_recently_added_rows_on">On the home page and the libraries</string>
     <string name="rows_hidden">Hidden</string>
     <string name="catalog_all_years">Any year</string>
@@ -1039,9 +1037,14 @@
     <string name="discover_sagas">Sagas</string>
     <string name="tmdb_cast">Cast</string>
     <string name="tmdb_more">More</string>
-    <string name="tmdb_saga_format">Saga: %1$s</string>
-    <string name="tmdb_studio_format">Studio: %1$s</string>
-    <string name="tmdb_network_format">Network: %1$s</string>
+    <string name="jv_options_title">More options</string>
+    <string name="jv_options_audio_subtitles">Audio and subtitles</string>
+    <string name="jv_options_delete">Delete from server</string>
+    <string name="jv_options_saga">Saga</string>
+    <string name="jv_options_studio">Studio</string>
+    <string name="jv_options_network">Network</string>
+    <string name="jv_options_request_movie">Request sends this movie to Radarr.</string>
+    <string name="jv_options_request_series">Request sends this series to Sonarr.</string>
     <string name="tmdb_info">Details</string>
     <string name="tmdb_info_made_by">Directed by</string>
     <string name="tmdb_info_created_by">Created by</string>
@@ -1052,7 +1055,6 @@
     <string name="tmdb_info_budget">Budget</string>
     <string name="tmdb_same_genre">More like this</string>
     <string name="catalog_genre_cartoons">Cartoons</string>
-    <string name="discover_weekly_top10">Top 10 this week</string>
     <string name="discover_platform_trending">Trending on %1$s</string>
     <string name="discover_platform_top_rated">Top rated on %1$s</string>
     <string name="tmdb_download_failed">Download error</string>
@@ -1087,7 +1089,6 @@
     <string name="theme_french_drama">French dramas</string>
     <string name="theme_masterpieces">Masterpieces</string>
     <string name="theme_cult_series">Cult series</string>
-    <string name="theme_french_films">French films</string>
     <string name="theme_french_series">French series</string>
     <string name="catalog_genre_adventure">Adventure</string>
     <string name="catalog_genre_mystery">Mystery</string>
@@ -1261,4 +1262,50 @@
     <string name="jv_home_row_error">Couldn\'t load · press OK to retry</string>
     <string name="tmdb_attribution" translatable="false">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="based_on_wholphin">Based on Wholphin by damontecres (GPL-2.0)</string>
+    <string name="jv_switch_profile">Switch profile</string>
+    <string name="jv_key_space">Space</string>
+    <string name="jv_key_erase">Erase</string>
+    <string name="jv_key_clear">Clear</string>
+    <string name="jv_browse_by_genre">Browse by genre</string>
+    <string name="jv_genres_movies">Movies</string>
+    <string name="jv_genres_series">Series</string>
+    <string name="jv_search_keyboard_hint">Built-in keyboard, or the microphone to speak</string>
+    <string name="jv_request_time_left">%1$s left</string>
+    <string name="jv_stopped_at">Stopped at %1$s</string>
+    <string name="jv_callout_resume_left">Resume, %1$s</string>
+    <string name="jv_callout_episode_left">%1$s, %2$s</string>
+    <string name="jv_callout_recently_added">Just added to your library</string>
+    <string name="jv_to_request">To request</string>
+    <string name="jv_resume_episode">Resume %1$s</string>
+    <string name="jv_play_episode">Play %1$s</string>
+    <plurals name="jv_season_count">
+        <item quantity="one">%1$d season</item>
+        <item quantity="other">%1$d seasons</item>
+    </plurals>
+    <string name="jv_facts_created_by">Created by</string>
+    <string name="jv_facts_directed_by">Directed by</string>
+    <string name="jv_facts_starring">Starring</string>
+    <string name="catalog_trakt_trending_movies">Trending on Trakt · movies</string>
+    <string name="catalog_trakt_trending_series">Trending on Trakt · series</string>
+    <string name="catalog_trakt_anticipated_movies">Most anticipated movies</string>
+    <string name="catalog_trakt_anticipated_series">Most anticipated series</string>
+    <string name="catalog_trakt_popular_movies">Popular on Trakt · movies</string>
+    <string name="catalog_trakt_popular_series">Popular on Trakt · series</string>
+    <string name="catalog_imdb_top_movies">IMDb Top 250</string>
+    <string name="catalog_imdb_top_series">IMDb top series</string>
+    <string name="discover_trakt_trending">Trending on Trakt</string>
+    <string name="discover_anticipated_movies">Most anticipated</string>
+    <string name="discover_anticipated_series">Most anticipated</string>
+    <string name="trakt_key">Trakt key (Client ID)</string>
+    <string name="trakt_key_explain">Adds the Trending on Trakt, Most anticipated and Popular on Trakt rows. Free key: trakt.tv/oauth/applications → New application, then copy the Client ID.</string>
+    <string name="mdblist_key">MDBList key</string>
+    <string name="mdblist_key_explain">Adds IMDb, Rotten Tomatoes, Metacritic and Letterboxd ratings to title pages, and the IMDb Top 250 rows. Free key: mdblist.com → Preferences → API key.</string>
+    <string name="external_key_checking">%1$s · checking…</string>
+    <string name="external_key_connected">%1$s · Connected</string>
+    <string name="external_key_rejected">%1$s · Key refused: check it</string>
+    <string name="external_key_unreachable">%1$s · Can’t reach the service right now</string>
+    <string name="external_key_malformed">This key looks mistyped (no spaces or accents): enter it again</string>
+    <string name="external_key_change">Change the key</string>
+    <string name="external_key_remove">Remove the key</string>
+    <string name="rating_tomatoes">%1$d %%</string>
 </resources>

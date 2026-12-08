@@ -1,11 +1,14 @@
 package tv.jellyvault.app.catalog.taste
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.jellyvault.app.catalog.library.TmdbKey
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.tmdb.TmdbSeedProfile
+import tv.jellyvault.app.catalog.tmdb.TmdbSort
 
 class RecommendationRankerTest {
     private fun item(
@@ -69,28 +72,65 @@ class RecommendationRankerTest {
     }
 
     @Test
-    fun because_rows_follow_the_heaviest_seeds_and_do_not_repeat_titles() {
-        val a = seed(100, 2.0)
-        val b = seed(101, 1.0)
-        val c = seed(102, 0.5)
-        val shared = (1..8).map { item(it) }
-        val onlyB = (20..27).map { item(it) }
-        val rows =
-            becauseRows(
-                listOf(rec(c, item(50)), rec(a, *shared.toTypedArray()), rec(b, *(shared + onlyB).toTypedArray())),
+    fun because_candidates_put_recommendations_first_then_similar_then_the_search() {
+        val s = seed(100)
+        val merged =
+            mergeBecauseCandidates(
+                s,
+                listOf(
+                    BecauseSource.RECOMMENDED to listOf(item(1), item(2), item(3)),
+                    BecauseSource.SIMILAR to listOf(item(10), item(3), item(11)),
+                    BecauseSource.DISCOVER to listOf(item(20), item(10), item(1)),
+                ),
                 exclude = emptySet(),
-                maxRows = 2,
-                minItems = 6,
-                perRow = 20,
+                limit = 20,
             )
-        assertEquals(listOf("Seed100", "Seed101"), rows.map { it.seed.title })
-        assertEquals((20..27).toList(), rows[1].items.map { it.tmdbId })
-        assertTrue(rows.all { it.items.size >= 6 })
+        // 3 is also similar: it passes 2. 10 is similar and found by the search, yet stays behind every recommendation
+        assertEquals(listOf(1, 3, 2, 10, 11, 20), merged.map { it.tmdbId })
     }
 
     @Test
-    fun because_rows_skip_seeds_with_too_little_to_show() {
-        val rows = becauseRows(listOf(rec(seed(100), item(1), item(2))), emptySet(), 2, 6, 20)
-        assertTrue(rows.isEmpty())
+    fun because_candidates_skip_watched_the_seed_low_quality_and_are_capped() {
+        val s = seed(100)
+        val merged =
+            mergeBecauseCandidates(
+                s,
+                listOf(
+                    BecauseSource.RECOMMENDED to listOf(item(1), item(100), item(2, rating = 5.0), item(3, votes = 20)),
+                    BecauseSource.SIMILAR to (10..40).map { item(it) },
+                ),
+                exclude = setOf(TmdbKey(TmdbMediaType.MOVIE, 1)),
+                limit = 12,
+            )
+        assertEquals((10..21).toList(), merged.map { it.tmdbId })
+    }
+
+    @Test
+    fun two_seeds_of_one_saga_or_one_director_clash() {
+        fun profile(
+            collection: Int?,
+            vararg makers: Int,
+        ) = TmdbSeedProfile(emptyList(), emptyList(), collection, makers.toList(), emptyList())
+        assertTrue(sameSagaOrMaker(profile(263, 1), profile(263, 2)))
+        assertTrue(sameSagaOrMaker(profile(null, 525), profile(9, 7, 525)))
+        assertFalse(sameSagaOrMaker(profile(null, 525), profile(null, 7467)))
+        assertFalse(sameSagaOrMaker(null, profile(263, 525)))
+    }
+
+    @Test
+    fun the_search_follows_the_seeds_genres_and_telling_keywords() {
+        val profile = TmdbSeedProfile(listOf(10752, 18, 36), listOf(179431, 1956, 9663, 4458), null, emptyList(), emptyList())
+        val (byKeyword, byGenres) = becauseDiscoverQueries(TmdbMediaType.MOVIE, profile)
+        assertEquals(10752, byKeyword.genreId)
+        // After-credits scenes and "sequel" say nothing about the story
+        assertEquals(listOf(1956, 4458), byKeyword.keywordIds)
+        assertEquals(TmdbSort.VOTES, byKeyword.sort)
+        assertEquals(listOf(16), byKeyword.withoutGenreIds)
+        assertEquals(listOf(18), byGenres.andGenreIds)
+        assertTrue(byGenres.keywordIds.isEmpty())
+        // An animated seed may lead to animation
+        val animated = profile.copy(genreIds = listOf(16, 35))
+        assertTrue(becauseDiscoverQueries(TmdbMediaType.MOVIE, animated).all { it.withoutGenreIds.isEmpty() })
+        assertTrue(becauseDiscoverQueries(TmdbMediaType.MOVIE, profile.copy(genreIds = emptyList())).isEmpty())
     }
 }

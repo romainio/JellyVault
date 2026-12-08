@@ -1,7 +1,12 @@
 package tv.jellyvault.app.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -9,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -19,6 +25,7 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -26,11 +33,15 @@ import org.jellyfin.sdk.model.DateTime
 import tv.jellyvault.app.R
 import tv.jellyvault.app.data.model.QuickDetailsData
 import tv.jellyvault.app.preferences.DisplayToggle
+import tv.jellyvault.app.ui.DOT_SEPARATOR
 import tv.jellyvault.app.ui.dot
 import tv.jellyvault.app.ui.formatTime
+import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvShapes
 import tv.jellyvault.app.ui.util.LocalClock
 import tv.jellyvault.app.ui.util.LocalInterfaceCustomization
 import tv.jellyvault.app.ui.visibleQuickDetailSegments
+import tv.jellyvault.app.ui.withoutLeadingDot
 import kotlin.time.Duration
 
 @Composable
@@ -59,12 +70,31 @@ fun QuickDetails(
                 )
             }
         }
-    Row(modifier = modifier) {
-        segments.forEach { QuickDetailsText(it, Modifier, textStyle, inlineContentMap) }
+    // The first segment (year, runtime…) is plain text; ratings sit in dark chips that stay readable over any picture
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier,
+    ) {
+        segments.forEachIndexed { index, segment ->
+            if (index == 0 && details?.basic != null && segment.text == details.basic.text.removePrefix(DOT_SEPARATOR)) {
+                QuickDetailsText(segment, Modifier, textStyle, inlineContentMap)
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .background(JvColors.Chip, JvShapes.Chip)
+                            .border(1.dp, JvColors.Glass, JvShapes.Chip)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                ) {
+                    QuickDetailsText(segment.withoutLeadingDot(), Modifier, textStyle, inlineContentMap)
+                }
+            }
+        }
         if (timeRemaining != null) {
-            TimeRemaining(timeRemaining, textStyle = textStyle, showDot = segments.isNotEmpty())
+            TimeRemaining(timeRemaining, textStyle = textStyle, showDot = false)
         } else if (endsAt != null) {
-            EndsAt(endsAt, textStyle = textStyle, showDot = segments.isNotEmpty())
+            EndsAt(endsAt, textStyle = textStyle, showDot = false)
         }
     }
 }

@@ -10,7 +10,7 @@ class HeaderOverviewTest {
         // bodyMedium is 14 sp on a 21 sp line: 4 lines need 84 dp
         assertEquals(84.dp, headerOverviewHeight(twoLines = false))
         assertEquals(44.dp, headerOverviewHeight(twoLines = true))
-        assertEquals(6, tv.jellyvault.app.ui.detail.DETAIL_OVERVIEW_LINES)
+        assertEquals(3, tv.jellyvault.app.ui.detail.DETAIL_OVERVIEW_LINES)
     }
 
     @Test

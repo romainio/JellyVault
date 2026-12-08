@@ -52,6 +52,7 @@ import tv.jellyvault.app.ui.components.ErrorMessage
 import tv.jellyvault.app.ui.components.GenreCardGrid
 import tv.jellyvault.app.ui.components.GridTitle
 import tv.jellyvault.app.ui.components.LoadingPage
+import tv.jellyvault.app.ui.components.LoadingSkeleton
 import tv.jellyvault.app.ui.components.StudioCardGrid
 import tv.jellyvault.app.ui.components.rememberContextMenu
 import tv.jellyvault.app.ui.launchDefault
@@ -252,7 +253,7 @@ fun HomeRowGrid(
             is HomeRowLoadingState.Loading,
             is HomeRowLoadingState.Pending,
             -> {
-                LoadingPage(Modifier.fillMaxSize())
+                LoadingPage(Modifier.fillMaxSize(), skeleton = LoadingSkeleton.GRID)
             }
 
             is HomeRowLoadingState.Success -> {

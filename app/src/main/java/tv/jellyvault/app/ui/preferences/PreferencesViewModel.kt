@@ -27,10 +27,13 @@ import tv.jellyvault.app.preferences.AppPreferences
 import tv.jellyvault.app.preferences.resetSubtitles
 import tv.jellyvault.app.preferences.updateSubtitlePreferences
 import tv.jellyvault.app.services.BackdropService
+import tv.jellyvault.app.services.MusicService
 import tv.jellyvault.app.services.NavigationManager
 import tv.jellyvault.app.services.Release
 import tv.jellyvault.app.services.ScreensaverService
 import tv.jellyvault.app.services.ServerReportService
+import tv.jellyvault.app.services.SetupDestination
+import tv.jellyvault.app.services.SetupNavigationManager
 import tv.jellyvault.app.services.UpdateChecker
 import tv.jellyvault.app.ui.launchIO
 import tv.jellyvault.app.util.DataLoadingState
@@ -51,7 +54,18 @@ class PreferencesViewModel
         private val serverRepository: ServerRepository,
         private val updateChecker: UpdateChecker,
         private val serverReportService: ServerReportService,
+        private val setupNavigationManager: SetupNavigationManager,
+        private val musicService: MusicService,
     ) : ViewModel() {
+        /** Back to the profile list of the current server */
+        fun switchProfile() {
+            val server = serverRepository.currentServer ?: return
+            viewModelScope.launchIO {
+                musicService.stop()
+                setupNavigationManager.navigateTo(SetupDestination.UserList(server))
+            }
+        }
+
         val currentUser =
             serverRepository.currentUserFlow.stateIn(
                 viewModelScope,

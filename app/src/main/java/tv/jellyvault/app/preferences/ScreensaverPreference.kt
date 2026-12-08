@@ -1,7 +1,6 @@
 package tv.jellyvault.app.preferences
 
 import org.jellyfin.sdk.model.api.BaseItemKind
-import tv.jellyvault.app.JellyVaultApplication
 import tv.jellyvault.app.R
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -139,15 +138,15 @@ object ScreensaverPreference {
                     }
 
                     maxAgeValues.lastIndex.toLong() -> {
-                        JellyVaultApplication.instance.getString(R.string.no_max)
+                        getString(R.string.no_max)
                     }
 
                     0L -> {
-                        JellyVaultApplication.instance.getString(R.string.for_all_ages)
+                        getString(R.string.for_all_ages)
                     }
 
                     else -> {
-                        JellyVaultApplication.instance.getString(
+                        getString(
                             R.string.up_to_age,
                             maxAgeValues[value.toInt()].toString(),
                         )

@@ -28,6 +28,7 @@ import timber.log.Timber
 import tv.jellyvault.app.R
 import tv.jellyvault.app.catalog.CatalogRepository
 import tv.jellyvault.app.catalog.catalogRowTitle
+import tv.jellyvault.app.catalog.externalRowOptions
 import tv.jellyvault.app.data.ServerRepository
 import tv.jellyvault.app.data.model.BaseItem
 import tv.jellyvault.app.data.model.HomePageSettings
@@ -86,6 +87,10 @@ class HomeSettingsViewModel
         @param:IoCoroutineScope private val ioScope: CoroutineScope,
     ) : ViewModel() {
         val tmdbEnabled: Boolean get() = catalogRepository.isConfigured
+
+        /** Trakt and MDBList rows the editor offers, for the sources whose key is set */
+        val externalRowOptions: List<HomeRowConfig>
+            get() = externalRowOptions(catalogRepository.traktEnabled, catalogRepository.mdbListEnabled)
         private val _state = MutableStateFlow(HomePageSettingsState.EMPTY)
         val state: StateFlow<HomePageSettingsState> = _state
 
@@ -781,6 +786,8 @@ class HomeSettingsViewModel
                                 is HomeRowConfig.TmdbShelves,
                                 is HomeRowConfig.TmdbShelf,
                                 is HomeRowConfig.TmdbWatchlist,
+                                is HomeRowConfig.TraktList,
+                                is HomeRowConfig.MdbList,
                                 -> {
                                     it.config
                                 }

@@ -3,8 +3,6 @@
     <string name="about">关于</string>
     <string name="active_recordings">正在录制</string>
     <string name="add_favorite">收藏</string>
-    <string name="add_server">添加服务器</string>
-    <string name="add_user">添加用户</string>
     <string name="audio">音频</string>
     <string name="birthplace">出生地</string>
     <string name="bitrate">比特率</string>
@@ -99,8 +97,6 @@
     <string name="search_and_download"><![CDATA[搜索并下载]]></string>
     <string name="search">搜索</string>
     <string name="searching">正在搜索…</string>
-    <string name="select_server">选择服务器</string>
-    <string name="select_user">选择用户</string>
     <string name="show_debug_info">显示调试信息</string>
     <string name="show_next_up_when">显示即将播放</string>
     <string name="show">显示</string>
@@ -451,7 +447,6 @@
     <string name="display_preset_compact">JellyVault 紧凑</string>
     <string name="display_preset_series_thumb">剧集缩略图</string>
     <string name="display_preset_episode_thumbnails">分集缩略图</string>
-    <string name="purple">紫色</string>
     <string name="orange">橙色</string>
     <string name="bold_blue">深蓝色</string>
     <string name="black">黑色</string>

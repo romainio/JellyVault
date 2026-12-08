@@ -247,6 +247,9 @@ class MediaCodecCapabilitiesTest(
 
     fun supportsVc1(): Boolean = hasCodecForMime(MimeTypes.VIDEO_VC1)
 
+    /** Whether the device has a MediaCodec decoder (not just passthrough) for this audio MIME type. */
+    fun supportsAudioDecoder(mime: String): Boolean = hasCodecForMime(mime)
+
     private fun getDecoderLevel(
         mime: String,
         profile: Int,

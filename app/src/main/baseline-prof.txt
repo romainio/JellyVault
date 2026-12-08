@@ -15,3 +15,29 @@ HSPLorg/jellyfin/sdk/**->**(**)**
 Lorg/jellyfin/sdk/**;
 HSPLkotlinx/serialization/**->**(**)**
 Lkotlinx/serialization/**;
+# Libraries whose own profiles cover only part of what a D-pad press on the home rows runs (measured in the
+# 1.2.2 release APK: Compose UI 75 %, foundation 65 %, runtime 66 %, animation 59 %, TV Material 20 %,
+# coroutines 33 %, collections 38 %, Kotlin 19-32 %, desugared java.time 0 %): focus moves, card scale and
+# fade animations, row scrolling, item dates and preferences then ran interpreted until the JIT caught up
+HSPLandroidx/compose/**->**(**)**
+Landroidx/compose/**;
+HSPLandroidx/tv/**->**(**)**
+Landroidx/tv/**;
+HSPLandroidx/collection/**->**(**)**
+Landroidx/collection/**;
+HSPLandroidx/lifecycle/**->**(**)**
+Landroidx/lifecycle/**;
+HSPLandroidx/navigation3/**->**(**)**
+Landroidx/navigation3/**;
+HSPLandroidx/datastore/**->**(**)**
+Landroidx/datastore/**;
+HSPLkotlinx/coroutines/**->**(**)**
+Lkotlinx/coroutines/**;
+HSPLkotlin/**->**(**)**
+Lkotlin/**;
+HSPLj$/**->**(**)**
+Lj$/**;
+HSPLcom/google/protobuf/**->**(**)**
+Lcom/google/protobuf/**;
+HSPLdagger/**->**(**)**
+Ldagger/**;

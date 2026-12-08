@@ -323,9 +323,11 @@ fun logCoilError(
     errorResult: ErrorResult,
 ) {
     if (errorResult.throwable is coil3.network.HttpException || errorResult.throwable is coil3.request.NullRequestDataException) {
-        Timber.w("Error loading image: %s for %s", errorResult.throwable.localizedMessage, url)
+        Timber.w("Error loading image: %s", errorResult.throwable.localizedMessage)
+        Timber.d("Image that failed: %s", url)
     } else {
-        Timber.e(errorResult.throwable, "Error loading image: %s", url)
+        Timber.e(errorResult.throwable, "Error loading image")
+        Timber.d("Image that failed: %s", url)
     }
 }
 

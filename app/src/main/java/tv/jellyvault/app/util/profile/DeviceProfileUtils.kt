@@ -15,12 +15,57 @@ import org.jellyfin.sdk.model.deviceprofile.DeviceProfileBuilder
 import org.jellyfin.sdk.model.deviceprofile.buildDeviceProfile
 import tv.jellyvault.app.util.profile.KnownDefects.supportsHi10P52
 
-private val downmixSupportedAudioCodecs =
-    arrayOf(
-        Codec.Audio.AAC,
-        Codec.Audio.MP2,
-        Codec.Audio.MP3,
+/**
+ * MIME types ExoPlayer needs a decoder for to turn each Jellyfin audio codec into PCM. Used when the
+ * stereo sound option is on: passthrough is then off, so a codec can only be direct played if the
+ * device (or the FFmpeg module) can really decode it. Codecs missing here (MLP) have no ExoPlayer
+ * decoder at all; PCM codecs need none.
+ */
+internal val audioCodecDecoderMimeTypes: Map<String, String> =
+    mapOf(
+        Codec.Audio.AAC to MimeTypes.AUDIO_AAC,
+        // LATM streams are unwrapped by ExoPlayer and decoded as plain AAC
+        Codec.Audio.AAC_LATM to MimeTypes.AUDIO_AAC,
+        Codec.Audio.AC3 to MimeTypes.AUDIO_AC3,
+        Codec.Audio.EAC3 to MimeTypes.AUDIO_E_AC3,
+        // DTS-HD MA in Matroska is usually flagged as plain DTS and played from its DTS core
+        Codec.Audio.DCA to MimeTypes.AUDIO_DTS,
+        Codec.Audio.DTS to MimeTypes.AUDIO_DTS,
+        Codec.Audio.TRUEHD to MimeTypes.AUDIO_TRUEHD,
+        Codec.Audio.MP2 to MimeTypes.AUDIO_MPEG_L2,
+        Codec.Audio.MP3 to MimeTypes.AUDIO_MPEG,
+        Codec.Audio.OPUS to MimeTypes.AUDIO_OPUS,
+        Codec.Audio.VORBIS to MimeTypes.AUDIO_VORBIS,
+        Codec.Audio.FLAC to MimeTypes.AUDIO_FLAC,
+        Codec.Audio.ALAC to MimeTypes.AUDIO_ALAC,
     )
+
+private val pcmAudioCodecs =
+    setOf(
+        Codec.Audio.PCM_ALAW,
+        Codec.Audio.PCM_MULAW,
+        Codec.Audio.PCM_S16LE,
+        Codec.Audio.PCM_S20LE,
+        Codec.Audio.PCM_S24LE,
+    )
+
+/**
+ * The audio codecs that can be direct played when everything has to be decoded on the device
+ * (stereo sound option): the rest is converted by the server. AAC stays first because the first
+ * codec of the transcoding profile is the one the server encodes to.
+ */
+fun decodableAudioCodecs(canDecodeAudio: (mime: String) -> Boolean): Array<String> =
+    supportedAudioCodecs
+        .filter { codec ->
+            codec in pcmAudioCodecs || audioCodecDecoderMimeTypes[codec]?.let(canDecodeAudio) == true
+        }.toTypedArray()
+
+/**
+ * How many channels a server transcode may keep while the stereo sound option is on. The device
+ * folds them to stereo itself with a dialogue-friendly mix, which beats the server's plain stereo
+ * down-mix, and 5.1 AAC is the layout every Android AAC decoder handles.
+ */
+const val STEREO_SOUND_TRANSCODE_CHANNELS = 6
 
 val supportedAudioCodecs =
     arrayOf(
@@ -72,22 +117,18 @@ fun createDeviceProfile(
     decodeAv1: Boolean,
     jellyfinTenEleven: Boolean,
     preferAc3ForSurround: Boolean,
+    canDecodeAudio: (mime: String) -> Boolean = mediaTest::supportsAudioDecoder,
 ) = buildDeviceProfile {
+    // With stereo sound on, ExoPlayer never passes a bitstream through: only what the device can
+    // decode may be direct played, and it is down-mixed on the device (any channel count)
+    val playableAudioCodecs = if (downMixAudio) decodableAudioCodecs(canDecodeAudio) else supportedAudioCodecs
     val allowedAudioCodecs =
-        when {
-            downMixAudio -> {
-                downmixSupportedAudioCodecs
-            }
-
-            !isAC3Enabled -> {
-                supportedAudioCodecs
-                    .filterNot { it == Codec.Audio.EAC3 || it == Codec.Audio.AC3 }
-                    .toTypedArray()
-            }
-
-            else -> {
-                supportedAudioCodecs
-            }
+        if (isAC3Enabled) {
+            playableAudioCodecs
+        } else {
+            playableAudioCodecs
+                .filterNot { it == Codec.Audio.EAC3 || it == Codec.Audio.AC3 }
+                .toTypedArray()
         }
 
     val supportsHevc = mediaTest.supportsHevc()
@@ -161,6 +202,7 @@ fun createDeviceProfile(
             videoCodec(Codec.Video.H264)
 
             audioCodec(*allowedAudioCodecs)
+            if (downMixAudio) maxAudioChannels = STEREO_SOUND_TRANSCODE_CHANNELS.toString()
 
             copyTimestamps = false
             enableSubtitlesInManifest = true
@@ -582,12 +624,13 @@ fun createDeviceProfile(
             }
     }
 
-    // Audio channel profile
+    // Audio channel profile. Up to 7.1 either way: with stereo sound on the device folds it to
+    // stereo itself, so a 7.1 track it can decode does not need a server transcode
     codecProfile {
         type = CodecType.VIDEO_AUDIO
 
         conditions {
-            ProfileConditionValue.AUDIO_CHANNELS lowerThanOrEquals if (downMixAudio) 2 else 8
+            ProfileConditionValue.AUDIO_CHANNELS lowerThanOrEquals 8
         }
     }
 

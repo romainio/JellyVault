@@ -427,7 +427,7 @@ fun ListItemMovie(
                             ?.let { LocalResources.current.formatDuration(it) } ?: "",
                 )
                 if (item?.played == true) {
-                    WatchedIcon(padding = 0.dp)
+                    WatchedIcon()
                 }
             }
         },
@@ -475,7 +475,7 @@ fun ListItemSeries(
             if (unplayedItemCount != null && unplayedItemCount > 0) {
                 @Composable { Text(unplayedItemCount.toString()) }
             } else if (item?.played == true) {
-                @Composable { WatchedIcon(padding = 0.dp) }
+                @Composable { WatchedIcon() }
             } else {
                 null
             }

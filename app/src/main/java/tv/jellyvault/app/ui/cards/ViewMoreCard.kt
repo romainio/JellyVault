@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -42,7 +40,7 @@ import tv.jellyvault.app.ui.Cards
 import tv.jellyvault.app.ui.PreviewTvSpec
 import tv.jellyvault.app.ui.enableMarquee
 import tv.jellyvault.app.ui.theme.JellyVaultTheme
-import tv.jellyvault.app.ui.theme.jv.JvCardDefaults
+import tv.jellyvault.app.ui.theme.jv.JvCard
 import tv.jellyvault.app.ui.theme.jv.JvShapes
 
 @Composable
@@ -83,7 +81,8 @@ fun ViewMoreCard(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier,
     ) {
-        Card(
+        // Same look as a TV Material Card with JvCardDefaults, without recomposing on each frame of its focus animation
+        JvCard(
             modifier =
                 Modifier
                     .size(width, height)
@@ -91,14 +90,8 @@ fun ViewMoreCard(
             onClick = onClick,
             onLongClick = onLongClick,
             interactionSource = interactionSource,
-            scale = JvCardDefaults.scale(),
-            border = JvCardDefaults.border(JvShapes.Landscape),
-            glow = JvCardDefaults.glow(),
-            shape = JvCardDefaults.shape(JvShapes.Landscape),
-            colors =
-                CardDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                ),
+            shape = JvShapes.Landscape,
+            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
         ) {
             Box(
                 contentAlignment = Alignment.Center,

@@ -19,7 +19,7 @@ class ButtonStyleTest {
 
     @Test
     fun disabled_primary_stays_readable() {
-        // The TMDB status ("Téléchargement 42 %") is a disabled primary button: glass with light text
+        // The TMDB status ("Downloading 42%") is a disabled primary button: glass with light text
         val p = buttonPalette(ButtonStyle.Primary, onSurface = text, inverseOnSurface = night)
         assertEquals(text.copy(alpha = 0.14f), p.disabledContainer)
         assertEquals(text.copy(alpha = 0.7f), p.disabledContent)

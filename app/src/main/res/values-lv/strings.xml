@@ -3,8 +3,6 @@
     <string name="about">Par</string>
     <string name="active_recordings">Aktīvie ieraksti</string>
     <string name="add_favorite">Izlase</string>
-    <string name="add_server">Pievienot Serveri</string>
-    <string name="add_user">Pievienot Lietotāju</string>
     <string name="audio">Audio celiņš</string>
     <string name="birthplace">Dzimšanas vieta</string>
     <string name="bitrate">Bitu ātrums</string>
@@ -126,8 +124,6 @@
     <string name="voice_error_start_failed">Kļūda sākot balss atpazīšanu</string>
     <string name="voice_error_timeout">Balss atpazīšanai iestājies noilgums</string>
     <string name="retry">Mēģināt vēlreiz</string>
-    <string name="select_server">Izvēlies Serveri</string>
-    <string name="select_user">Izvēlies Lietotāju</string>
     <string name="show_debug_info">Rādīt atkļūdošanas info</string>
     <string name="show_next_up_when">Rādīt \"Skaties tālāk\"</string>
     <string name="show">Rādīt</string>

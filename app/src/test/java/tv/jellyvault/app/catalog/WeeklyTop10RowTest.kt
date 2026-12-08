@@ -37,6 +37,6 @@ class WeeklyTop10RowTest {
                 )
             val repo = CatalogRepository(tmdb, index, mockk<LibraryItemSource>(relaxed = true), top10)
             val cards = repo.weeklyTop10Row()
-            assertEquals(listOf("1. Monstre", "3. The Gentlemen"), cards.map { (it as MediaCard.Remote).tmdb.title })
+            assertEquals(listOf("Monstre", "The Gentlemen"), cards.map { (it as MediaCard.Remote).tmdb.title })
         }
 }

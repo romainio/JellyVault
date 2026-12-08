@@ -11,10 +11,13 @@ import tv.jellyvault.app.catalog.CatalogRepository
 import tv.jellyvault.app.catalog.MediaCard
 import tv.jellyvault.app.catalog.library.TmdbKey
 import tv.jellyvault.app.catalog.tmdb.TmdbClient
+import tv.jellyvault.app.catalog.tmdb.TmdbDiscoverQuery
 import tv.jellyvault.app.catalog.tmdb.TmdbException
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbLanguage
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.tmdb.TmdbResultPage
+import tv.jellyvault.app.catalog.tmdb.TmdbSeedProfile
 
 class RecommenderTest {
     private val movie = TmdbMediaType.MOVIE
@@ -131,16 +134,104 @@ class RecommenderTest {
         }
 
     @Test
-    fun because_rows_exclude_what_for_you_already_shows() =
+    fun for_you_leaves_out_what_the_because_rows_show() =
         runTest {
             history = TasteHistory(listOf(seed(1, 2.0), seed(2, 1.0)), emptySet())
             coEvery { tmdb.recommendations(movie, 1) } returns (10..49).map { item(it) }
-            coEvery { tmdb.recommendations(movie, 2) } returns (10..49).map { item(it) }
+            coEvery { tmdb.recommendations(movie, 2) } returns (10..69).map { item(it) }
             val forYou = recommender.forYou(movie).map { it.tmdb!!.tmdbId }.toSet()
             val because = recommender.because(movie)
-            assertTrue(because.isNotEmpty())
+            assertEquals(listOf("Seed1", "Seed2"), because.map { it.seedTitle })
+            // Row 0 keeps the heaviest seed's best titles: "Pour toi" no longer takes them first
+            assertEquals((10..29).toList(), because[0].cards.map { it.tmdb!!.tmdbId })
             because.forEach { row -> assertTrue(row.cards.none { it.tmdb!!.tmdbId in forYou }) }
-            assertEquals("Seed1", because.first().seedTitle)
+        }
+
+    private fun profile(
+        collection: Int? = null,
+        makers: List<Int> = emptyList(),
+        similar: List<TmdbItem> = emptyList(),
+        keywords: List<Int> = emptyList(),
+    ) = TmdbSeedProfile(listOf(28, 53), keywords, collection, makers, similar)
+
+    @Test
+    fun a_seed_whose_first_page_is_mostly_watched_still_fills_its_row() =
+        runTest {
+            // The user saw 16 of the 20 titles TMDB recommends first
+            history = TasteHistory(listOf(seed(1)), (10..25).map { TmdbKey(movie, it) }.toSet())
+            coEvery { tmdb.recommendations(movie, 1) } returns (10..29).map { item(it) }
+            coEvery { tmdb.recommendations(movie, 1, 2) } returns (30..34).map { item(it) }
+            coEvery { tmdb.seedProfile(movie, 1) } returns profile(similar = (40..43).map { item(it) }, keywords = listOf(9999))
+            coEvery { tmdb.discover(any<TmdbDiscoverQuery>(), any()) } returns TmdbResultPage((50..70).map { item(it) }, 1, 1)
+            val row = recommender.because(movie).single()
+            assertEquals(Recommender.BECAUSE_ROW_SIZE, row.cards.size)
+            // Recommendations first (page 1 then page 2), similar titles next, the search last
+            assertEquals(
+                (26..29) + (30..34) + (40..43) + (50..56),
+                row.cards.map { it.tmdb!!.tmdbId },
+            )
+            // The keyword search was enough: the genre-only search is never asked
+            coVerify(exactly = 1) { tmdb.discover(any<TmdbDiscoverQuery>(), any()) }
+        }
+
+    @Test
+    fun a_seed_with_enough_on_its_first_page_costs_no_extra_request() =
+        runTest {
+            history = TasteHistory(listOf(seed(1)), emptySet())
+            coEvery { tmdb.recommendations(movie, 1) } returns (10..39).map { item(it) }
+            coEvery { tmdb.seedProfile(movie, 1) } returns profile(similar = (40..43).map { item(it) })
+            assertEquals(
+                (10..29).toList(),
+                recommender
+                    .because(movie)
+                    .single()
+                    .cards
+                    .map { it.tmdb!!.tmdbId },
+            )
+            coVerify(exactly = 0) { tmdb.discover(any<TmdbDiscoverQuery>(), any()) }
+        }
+
+    @Test
+    fun a_seed_short_of_titles_after_every_source_gives_way_to_the_next() =
+        runTest {
+            history = TasteHistory(listOf(seed(1, 2.0), seed(2, 1.0)), emptySet())
+            // 11 titles at most for seed 1, even with page 2: one short of a row
+            coEvery { tmdb.recommendations(movie, 1) } returns (10..20).map { item(it) }
+            coEvery { tmdb.recommendations(movie, 2) } returns (100..130).map { item(it) }
+            val because = recommender.because(movie)
+            assertEquals(listOf("Seed2"), because.map { it.seedTitle })
+            assertTrue(because.single().cards.size >= Recommender.BECAUSE_MIN_ITEMS)
+        }
+
+    @Test
+    fun two_rows_are_never_about_one_saga_or_one_director() =
+        runTest {
+            history = TasteHistory(listOf(seed(1, 3.0), seed(2, 2.0), seed(3, 1.0)), emptySet())
+            (1..3).forEach { s -> coEvery { tmdb.recommendations(movie, s) } returns (s * 100 until s * 100 + 30).map { item(it) } }
+            coEvery { tmdb.seedProfile(movie, 1) } returns profile(collection = 263, makers = listOf(525))
+            // The Dark Knight after Batman Begins: same saga, skipped
+            coEvery { tmdb.seedProfile(movie, 2) } returns profile(collection = 263, makers = listOf(525))
+            coEvery { tmdb.seedProfile(movie, 3) } returns profile(collection = null, makers = listOf(7467))
+            assertEquals(listOf("Seed1", "Seed3"), recommender.because(movie).map { it.seedTitle })
+        }
+
+    @Test
+    fun for_you_keeps_its_twenty_titles_without_repeating_the_because_rows() =
+        runTest {
+            val seeds = (1..5).map { seed(it, 2.0 - it * 0.2) }
+            history = TasteHistory(seeds, emptySet())
+            // The same 30 titles after every seed: row 0 takes 20 of them, row 1 the last 10 and page 2: nothing left on pages 1
+            seeds.forEach { s ->
+                coEvery { tmdb.recommendations(movie, s.key.tmdbId) } returns (10..39).map { item(it) }
+                coEvery { tmdb.recommendations(movie, s.key.tmdbId, 2) } returns (40..79).map { item(it) }
+            }
+            val because = recommender.because(movie)
+            val forYou = recommender.forYou(movie).map { it.tmdb!!.tmdbId }
+            assertEquals(Recommender.FOR_YOU_SIZE, forYou.size)
+            assertEquals(Recommender.BECAUSE_ROW_SIZE, because.first().cards.size)
+            val shown = because.flatMap { row -> row.cards.map { it.tmdb!!.tmdbId } }
+            assertEquals(shown.size, shown.toSet().size)
+            assertTrue(forYou.none { it in shown })
         }
 
     @Test

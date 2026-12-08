@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_favorite">Añadir a Favoritos</string>
-    <string name="add_server">Añadir servidor</string>
-    <string name="add_user">Añadir usuario</string>
     <string name="audio">Audio</string>
     <string name="birthplace">Lugar de nacimiento</string>
     <string name="bitrate">Tasa de bits</string>
@@ -52,8 +50,6 @@
     <string name="search_and_download"><![CDATA[Buscar y descargar]]></string>
     <string name="search">Buscar</string>
     <string name="searching">Buscando…</string>
-    <string name="select_server">Seleccionar servidor</string>
-    <string name="select_user">Seleccionar Usuario</string>
     <string name="sort_by_name">Nombre</string>
     <string name="sort_by_random">Aleatorio</string>
     <string name="studios">Estudios</string>
@@ -490,7 +486,6 @@
     <string name="volume_medium">Medio</string>
     <string name="volume_high">Alto</string>
     <string name="volume_full">Máximo</string>
-    <string name="purple">Morado</string>
     <string name="orange">Naranja</string>
     <string name="bold_blue">Azul intenso</string>
     <string name="black">Negro</string>

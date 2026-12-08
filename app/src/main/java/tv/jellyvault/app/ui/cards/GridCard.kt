@@ -23,8 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
@@ -32,7 +30,7 @@ import tv.jellyvault.app.data.model.BaseItem
 import tv.jellyvault.app.ui.AspectRatios
 import tv.jellyvault.app.ui.components.ViewOptionImageType
 import tv.jellyvault.app.ui.enableMarquee
-import tv.jellyvault.app.ui.theme.jv.JvCardDefaults
+import tv.jellyvault.app.ui.theme.jv.JvCard
 
 /**
  * Card for use in [tv.jellyvault.app.ui.detail.CardGrid]
@@ -73,19 +71,13 @@ fun GridCard(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier,
     ) {
-        Card(
+        // Same look as a TV Material Card with JvCardDefaults, without recomposing on each frame of its focus animation
+        JvCard(
             modifier = Modifier.fillMaxWidth(),
             onClick = onClick,
             onLongClick = onLongClick,
             interactionSource = interactionSource,
-            scale = JvCardDefaults.scale(),
-            border = JvCardDefaults.border(),
-            glow = JvCardDefaults.glow(),
-            shape = JvCardDefaults.shape(),
-            colors =
-                CardDefaults.colors(
-                    containerColor = Color.Transparent,
-                ),
+            containerColor = Color.Transparent,
         ) {
             ItemCardImage(
                 item = item,

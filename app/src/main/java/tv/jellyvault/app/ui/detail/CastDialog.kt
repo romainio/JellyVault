@@ -15,7 +15,7 @@ import tv.jellyvault.app.ui.cards.PersonRow
 import tv.jellyvault.app.ui.theme.jv.JvShapes
 
 /**
- * Cast of a Jellyfin title, opened from the « … » menu (the page itself no longer shows it)
+ * Cast of a Jellyfin title, opened from the More menu (the page itself no longer shows it)
  */
 @Composable
 fun CastDialog(

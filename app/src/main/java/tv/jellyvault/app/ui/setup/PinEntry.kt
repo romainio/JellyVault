@@ -37,6 +37,8 @@ import tv.jellyvault.app.ui.components.BasicDialog
 import tv.jellyvault.app.ui.components.TextButton
 import tv.jellyvault.app.ui.playback.isEnterKey
 import tv.jellyvault.app.ui.theme.JellyVaultTheme
+import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvShapes
 
 @Composable
 fun PinEntry(
@@ -207,10 +209,9 @@ fun PinEntryDots(
         modifier =
             modifier
                 .defaultMinSize(minWidth = 180.dp, minHeight = 40.dp)
-                .background(
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
-                    shape = CircleShape,
-                ).padding(vertical = 16.dp),
+                // A glass field, a rounded rectangle like the rest of the Minuit design (never a pill)
+                .background(JvColors.GlassStrong, shape = JvShapes.Button)
+                .padding(vertical = 16.dp),
     ) {
         repeat(count) {
             Box(

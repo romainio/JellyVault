@@ -29,7 +29,9 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
 import tv.jellyvault.app.R
+import tv.jellyvault.app.catalog.BrowseTarget
 import tv.jellyvault.app.catalog.HiddenRows
+import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import tv.jellyvault.app.data.ServerRepository
 import tv.jellyvault.app.data.model.BaseItem
 import tv.jellyvault.app.data.model.HomeRowViewOptions
@@ -105,6 +107,15 @@ class RecommendedViewModel
                 viewOptions: HomeRowViewOptions,
             ): RecommendedViewModel
         }
+
+        /** Movie libraries browse movie genres, series libraries series genres; music has no TMDB genres to browse */
+        val genreMediaType: TmdbMediaType?
+            get() =
+                when (suggestionsType) {
+                    BaseItemKind.MOVIE -> TmdbMediaType.MOVIE
+                    BaseItemKind.SERIES -> TmdbMediaType.TV
+                    else -> null
+                }
 
         private val _state = MutableStateFlow(RecommendedState())
         val state: StateFlow<RecommendedState> = _state
@@ -381,7 +392,7 @@ fun RecommendedContent(
         LoadingState.Loading,
         LoadingState.Pending,
         -> {
-            LoadingPage(modifier)
+            LoadingPage(modifier, skeleton = LoadingSkeleton.ROWS)
         }
 
         LoadingState.Success -> {
@@ -458,6 +469,19 @@ fun RecommendedContent(
                 showLogo = preferences.appPreferences.interfacePreferences.showLogos,
                 showViewMore = true,
                 onClickViewMore = viewModel::onClickViewMore,
+                // Last row of movie and series libraries: every genre, each opening its own endless page
+                footer = {
+                    viewModel.genreMediaType?.let { mediaType ->
+                        item(key = "genres") {
+                            GenreTilesRow(
+                                mediaType = mediaType,
+                                onClickGenre = { genre ->
+                                    viewModel.navigationManager.navigateTo(Destination.TmdbBrowse(BrowseTarget.Genre(genre, mediaType)))
+                                },
+                            )
+                        }
+                    }
+                },
                 modifier = modifier,
             )
         }

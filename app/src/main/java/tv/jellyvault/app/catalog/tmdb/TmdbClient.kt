@@ -12,6 +12,7 @@ import tv.jellyvault.app.catalog.CatalogFilter
 import tv.jellyvault.app.catalog.withinCatalogFilter
 import tv.jellyvault.app.services.hilt.StandardOkHttpClient
 import tv.jellyvault.app.util.JvDispatchers
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.Collections
 import java.util.concurrent.TimeUnit
@@ -20,14 +21,31 @@ import javax.inject.Singleton
 
 /**
  * Minimal TMDB v3 client for trending and discover lists
+ *
+ * Lists (and the light per-title answers the recommendations use) are also kept in [diskCache] for [CACHE_TTL_MS]: a
+ * restart reads them from there instead of asking TMDB again, and without network an answer up to [STALE_MAX_MS] old
+ * still fills its row.
  */
 @Singleton
 class TmdbClient
-    @Inject
-    constructor(
-        @StandardOkHttpClient okHttpClient: OkHttpClient,
+    internal constructor(
+        okHttpClient: OkHttpClient,
+        private val diskCache: TmdbDiskCache,
         private val credential: TmdbCredential,
     ) {
+        @Inject
+        constructor(
+            @StandardOkHttpClient okHttpClient: OkHttpClient,
+            diskCache: AppTmdbDiskCache,
+            credential: TmdbCredential,
+        ) : this(okHttpClient, diskCache as TmdbDiskCache, credential)
+
+        /** Without a disk cache (tests) */
+        constructor(
+            okHttpClient: OkHttpClient,
+            credential: TmdbCredential,
+        ) : this(okHttpClient, TmdbDiskCache.NONE, credential)
+
         private val client =
             okHttpClient
                 .newBuilder()
@@ -133,12 +151,36 @@ class TmdbClient
             )
 
         /**
-         * What TMDB recommends after a title, best first (20 titles)
+         * What TMDB recommends after a title, best first (20 titles a page)
          */
         suspend fun recommendations(
             mediaType: TmdbMediaType,
             tmdbId: Int,
-        ): List<TmdbItem> = getList("${mediaType.path}/$tmdbId/recommendations", emptyMap(), mediaType).withinCatalogFilter(filter())
+            page: Int = 1,
+        ): List<TmdbItem> =
+            getList(
+                "${mediaType.path}/$tmdbId/recommendations",
+                // Page 1 keeps its historical URL, so the cache entry is the one the title page and "Pour toi" already share
+                if (page == 1) emptyMap() else mapOf("page" to page.toString()),
+                mediaType,
+            ).withinCatalogFilter(filter())
+
+        /**
+         * What a "because you watched" row needs to know about its title, in one light request: its genres, keywords,
+         * saga and directors (creators for a series), plus TMDB's similar titles. No images, videos or cast.
+         */
+        suspend fun seedProfile(
+            mediaType: TmdbMediaType,
+            tmdbId: Int,
+        ): TmdbSeedProfile {
+            // A series names its creators in the title itself; a movie's director is only in its credits
+            val append = if (mediaType == TmdbMediaType.MOVIE) "keywords,similar,credits" else "keywords,similar"
+            val profile =
+                cached("${mediaType.path}/$tmdbId", mapOf("append_to_response" to append)) { url, path ->
+                    getJsonKept<TmdbRawSeedProfile>(url, path).toProfile(mediaType)
+                }
+            return profile.copy(similar = profile.similar.withinCatalogFilter(filter()))
+        }
 
         suspend fun details(
             mediaType: TmdbMediaType,
@@ -182,7 +224,7 @@ class TmdbClient
          */
         suspend fun directedMovies(personId: Int): List<TmdbItem> =
             cached("person/$personId/movie_credits") { url, path ->
-                getJson<TmdbRawPersonCredits>(url, path)
+                getJsonKept<TmdbRawPersonCredits>(url, path)
                     .crew
                     .filter { it.job == "Director" }
                     .mapNotNull { it.toItem(TmdbMediaType.MOVIE) }
@@ -203,13 +245,25 @@ class TmdbClient
                 )
             }.value
 
+        /**
+         * One title by id, as a list card (no credits, videos or images): for the titles of outside lists (Trakt, MDBList),
+         * which only give TMDB ids. Null when TMDB cannot display it (no poster).
+         */
+        suspend fun item(
+            mediaType: TmdbMediaType,
+            tmdbId: Int,
+        ): TmdbItem? =
+            cached("${mediaType.path}/$tmdbId") { url, path ->
+                Optional(getJsonKept<TmdbRawTitle>(url, path).toItem(mediaType))
+            }.value
+
         /** [cached] keeps non-null values */
         private data class Optional<T>(
             val value: T?,
         )
 
         suspend fun collection(id: Int): TmdbCollection =
-            cached("collection/$id") { url, path -> getJson<TmdbRawCollection>(url, path).toCollection() }
+            cached("collection/$id") { url, path -> getJsonKept<TmdbRawCollection>(url, path).toCollection() }
 
         suspend fun company(id: Int): TmdbBrand = cached("company/$id") { url, path -> getJson<TmdbRawBrand>(url, path).toBrand() }
 
@@ -218,9 +272,10 @@ class TmdbClient
         @Suppress("UNCHECKED_CAST")
         private suspend fun <T : Any> cached(
             path: String,
+            params: Map<String, String> = emptyMap(),
             fetch: suspend (HttpUrl, String) -> T,
         ): T {
-            val url = buildUrl(path, emptyMap())
+            val url = buildUrl(path, params)
             val key = url.toString()
             brandCache[key]?.let { (time, value) ->
                 if (now() - time < CACHE_TTL_MS) return value as T
@@ -246,11 +301,86 @@ class TmdbClient
             cache[key]?.let { (time, page) ->
                 if (now() - time < CACHE_TTL_MS) return page
             }
-            val raw = getJson<TmdbPage>(url, path)
+            val (time, raw) = getJsonKeptAt<TmdbPage>(url, path)
             val page = TmdbResultPage(raw.results.mapNotNull { it.toItem(requestedType) }, raw.page, raw.totalPages)
-            cache[key] = now() to page
+            // Dated from when TMDB answered (maybe a previous run): the memory copy expires with the disk one
+            cache[key] = time to page
             return page
         }
+
+        private suspend inline fun <reified T> getJsonKept(
+            url: HttpUrl,
+            path: String,
+        ): T = getJsonKeptAt<T>(url, path).second
+
+        /**
+         * [getJson] through [diskCache]: a fresh copy on disk is read instead of the network; a failed request falls back
+         * on a copy up to [STALE_MAX_MS] old. Returns when TMDB gave that answer
+         */
+        private suspend inline fun <reified T> getJsonKeptAt(
+            url: HttpUrl,
+            path: String,
+        ): Pair<Long, T> {
+            val key = url.toString()
+            val stored = withContext(JvDispatchers.IO) { diskCache.read(key) }
+            if (stored != null && now() - stored.first in 0 until CACHE_TTL_MS) {
+                decodeOrNull<T>(stored.second)?.let { return stored.first to it }
+            }
+            try {
+                val body = getBytes(url, path)
+                val value =
+                    try {
+                        json.decodeFromStream<T>(ByteArrayInputStream(body))
+                    } catch (e: SerializationException) {
+                        throw TmdbException("Invalid TMDB response for $path", e)
+                    } catch (e: IllegalArgumentException) {
+                        throw TmdbException("Invalid TMDB response for $path", e)
+                    }
+                val at = now()
+                withContext(JvDispatchers.IO) { diskCache.write(key, at, body) }
+                return at to value
+            } catch (e: TmdbException) {
+                // TMDB unreachable (no network, timeout): an older answer beats an empty row
+                if (e.cause is IOException && stored != null && now() - stored.first < STALE_MAX_MS) {
+                    decodeOrNull<T>(stored.second)?.let { return stored.first to it }
+                }
+                throw e
+            }
+        }
+
+        private inline fun <reified T> decodeOrNull(body: ByteArray): T? =
+            try {
+                json.decodeFromStream<T>(ByteArrayInputStream(body))
+            } catch (e: Exception) {
+                null
+            }
+
+        /** The raw body of a TMDB GET (small answers only: lists and light title answers) */
+        private suspend fun getBytes(
+            url: HttpUrl,
+            path: String,
+        ): ByteArray =
+            withContext(JvDispatchers.IO) {
+                try {
+                    val request =
+                        Request
+                            .Builder()
+                            .tmdbRequest(url, credential.current())
+                            .header("Accept", "application/json")
+                            .build()
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw TmdbException("TMDB HTTP ${response.code} for $path")
+                        }
+                        response.body.bytes()
+                    }
+                } catch (e: IOException) {
+                    throw TmdbException("TMDB unreachable", e)
+                } catch (e: IllegalArgumentException) {
+                    // A credential OkHttp refuses in a header; its message quotes the key, so no cause
+                    throw TmdbException("TMDB credential is invalid")
+                }
+            }
 
         private fun buildUrl(
             path: String,
@@ -315,5 +445,8 @@ class TmdbClient
             const val MIN_VOTE_COUNT = 200
             const val TIMEOUT_SECONDS = 10L
             const val CACHE_TTL_MS = 6 * 60 * 60 * 1000L
+
+            /** Without network, a list up to a week old still fills its row */
+            const val STALE_MAX_MS = 7 * 24 * 60 * 60 * 1000L
         }
     }

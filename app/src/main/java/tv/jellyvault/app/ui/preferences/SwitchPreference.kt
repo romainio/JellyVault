@@ -5,12 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.tv.material3.ListItem
+import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Switch
 import androidx.tv.material3.SwitchColors
 import androidx.tv.material3.SwitchDefaults
 import tv.jellyvault.app.preferences.AppThemeColors
 import tv.jellyvault.app.ui.theme.LocalTheme
+import tv.jellyvault.app.ui.theme.jv.JvShapes
 
 @Composable
 fun SwitchPreference(
@@ -43,6 +45,7 @@ fun SwitchPreference(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     ListItem(
+        shape = ListItemDefaults.shape(JvShapes.Button),
         selected = false,
         onClick = onClick,
         onLongClick = onLongClick,

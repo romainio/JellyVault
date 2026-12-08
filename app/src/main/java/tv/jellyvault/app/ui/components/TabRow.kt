@@ -199,9 +199,10 @@ fun tabColors(
     onSurfaceVariant: Color,
     inverseOnSurface: Color,
 ): Pair<Color, Color> =
+    // Minuit segmented tabs: the focused tab is white, the current one a brighter glass, the others plain
     when {
-        selected -> onSurface to inverseOnSurface
-        focused -> onSurface.copy(alpha = 0.14f) to onSurface
+        focused -> onSurface to inverseOnSurface
+        selected -> onSurface.copy(alpha = 0.17f) to onSurface
         else -> Color.Transparent to onSurfaceVariant
     }
 

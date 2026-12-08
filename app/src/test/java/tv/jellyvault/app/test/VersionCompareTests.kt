@@ -82,4 +82,15 @@ class VersionCompareTests {
         Assert.assertEquals("v0.2.0-1-gabc1234", Version(0, 2, 0, 1, "abc1234").toString())
         Assert.assertEquals("v0.2.0-7-gabc1234", V_0_2_0_7.toString())
     }
+
+    @Test
+    fun releaseNamesAndTagsGiveTheirVersion() {
+        Assert.assertEquals(Version.fromString("v1.3.0"), Version.tryFind("JellyVault 1.3.0"))
+        Assert.assertEquals(Version.fromString("v1.3.0"), Version.tryFromString("v1.3.0"))
+        // The name alone never matched the strict parser: this is why no update was offered
+        Assert.assertNull(Version.tryFromString("JellyVault 1.3.0"))
+        Assert.assertNull(Version.tryFind("JellyVault"))
+        Assert.assertNull(Version.tryFind(null))
+        Assert.assertTrue(Version.tryFind("JellyVault 1.3.0")!!.isGreaterThan(Version.fromString("v1.2.2")))
+    }
 }

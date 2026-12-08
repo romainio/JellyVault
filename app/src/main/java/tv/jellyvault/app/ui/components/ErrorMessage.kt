@@ -1,6 +1,8 @@
 package tv.jellyvault.app.ui.components
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -39,6 +42,7 @@ import tv.jellyvault.app.R
 import tv.jellyvault.app.services.ServerReportService
 import tv.jellyvault.app.ui.launchIO
 import tv.jellyvault.app.ui.theme.jv.JvColors
+import tv.jellyvault.app.ui.theme.jv.JvShapes
 import tv.jellyvault.app.ui.tryRequestFocus
 import tv.jellyvault.app.util.DataLoadingState
 import tv.jellyvault.app.util.LoadingState
@@ -95,8 +99,8 @@ fun rememberBackAction(): (() -> Unit)? {
 }
 
 /**
- * Friendly error screen: icon, short title, one line of explanation, then "Réessayer" / "Retour".
- * Technical details and the "send logs" action stay behind "Détails".
+ * Friendly error screen: icon, short title, one line of explanation, then "Retry" / "Back".
+ * Technical details and the "send logs" action stay behind "Details".
  *
  * @param onRetry reloads the failed content; its button gets the focus first
  * @param onBack goes back to the previous screen
@@ -112,7 +116,7 @@ fun ErrorMessage(
 ) {
     val network = remember(exception) { exception.isNetworkError() }
     var showDetails by rememberSaveable { mutableStateOf(false) }
-    // Full-page errors (with an action) take the focus on their first action: Réessayer, else Retour
+    // Full-page errors (with an action) take the focus on their first action: Retry, else Back
     val firstActionFocus = remember { FocusRequester() }
     if (onRetry != null || onBack != null) {
         LaunchedEffect(Unit) { firstActionFocus.tryRequestFocus() }
@@ -126,12 +130,22 @@ fun ErrorMessage(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.widthIn(max = 640.dp),
         ) {
-            Icon(
-                imageVector = Icons.Filled.Warning,
-                contentDescription = null,
-                tint = if (network) JvColors.Lavender else JvColors.Error,
-                modifier = Modifier.size(48.dp),
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .size(64.dp)
+                        .clip(JvShapes.Panel)
+                        .background(JvColors.Glass)
+                        .border(1.dp, JvColors.Glass, JvShapes.Panel),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = if (network) JvColors.TextSecondary else JvColors.Error,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
             Text(
                 text =
                     stringResource(

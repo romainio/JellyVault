@@ -129,6 +129,9 @@ class LatestNextUpSchedulerService
                             LatestNextUpWorker.PARAM_SERVER_ID to serverId.toString(),
                         ),
                     )
+                    // Not during the launch: replaced at every start, it ran at once, its server requests in the way of
+                    // the home's
+                    .setInitialDelay(LAUNCH_QUIET.toJavaDuration())
             Timber.i("Scheduling periodic LatestNextUpWorker")
 
             workManager.enqueueUniquePeriodicWork(
@@ -138,3 +141,6 @@ class LatestNextUpSchedulerService
             )
         }
     }
+
+/** Background work waits this long after it is scheduled at launch, while the home loads */
+private val LAUNCH_QUIET = 1.minutes

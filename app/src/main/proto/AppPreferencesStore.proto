@@ -57,6 +57,8 @@ message PlaybackOverrides{
   bool direct_play_dolby_vision_e_l = 6;
   bool decode_av1 = 7;
   AssPlaybackMode ass_playback_mode = 8;
+  // Stereo sound option: night-mode down-mix matrix that pushes dialogue further forward
+  bool dialogue_boost = 9;
 }
 
 message PlaybackPreferences {

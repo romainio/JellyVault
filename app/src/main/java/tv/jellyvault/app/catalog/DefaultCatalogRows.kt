@@ -1,24 +1,49 @@
 package tv.jellyvault.app.catalog
 
+import androidx.annotation.StringRes
 import tv.jellyvault.app.R
+import tv.jellyvault.app.catalog.mdblist.MdbListRow
 import tv.jellyvault.app.catalog.shelves.ShelfCatalog
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.trakt.TraktListKind
 import tv.jellyvault.app.data.model.HomeRowConfig
 import tv.jellyvault.app.ui.util.ResProviderStringProvider
 import tv.jellyvault.app.ui.util.ResStringProvider
 import tv.jellyvault.app.ui.util.StringProvider
 
 /**
- * The catalog rows of the default JellyVault home page, empty if TMDB is not configured
+ * The catalog rows of the default JellyVault home page, empty if TMDB is not configured. With a Trakt key, Trakt's
+ * trending movies follow TMDB's. A home the user saved is never changed: they add the Trakt rows from the row editor.
  */
-fun defaultCatalogRows(isConfigured: Boolean): List<HomeRowConfig> =
+fun defaultCatalogRows(
+    isConfigured: Boolean,
+    traktEnabled: Boolean = false,
+): List<HomeRowConfig> =
     if (!isConfigured) {
         emptyList()
     } else {
-        listOf(
+        listOfNotNull(
             HomeRowConfig.TmdbTrending(TmdbMediaType.MOVIE),
+            HomeRowConfig.TraktList(TraktListKind.TRENDING, TmdbMediaType.MOVIE).takeIf { traktEnabled },
             HomeRowConfig.TmdbTrending(TmdbMediaType.TV),
         ) + personalRows() + HomeRowConfig.TmdbWatchlist() + HomeRowConfig.TmdbShelves()
+    }
+
+/**
+ * The rows of the optional sources the row editor offers, only for the sources with a key
+ */
+fun externalRowOptions(
+    traktEnabled: Boolean,
+    mdbListEnabled: Boolean,
+): List<HomeRowConfig> =
+    buildList {
+        if (traktEnabled) {
+            TraktListKind.entries.forEach { kind ->
+                add(HomeRowConfig.TraktList(kind, TmdbMediaType.MOVIE))
+                add(HomeRowConfig.TraktList(kind, TmdbMediaType.TV))
+            }
+        }
+        if (mdbListEnabled) MdbListRow.entries.forEach { add(HomeRowConfig.MdbList(it)) }
     }
 
 /**
@@ -69,6 +94,19 @@ fun catalogRowTitle(config: HomeRowConfig): StringProvider? =
             ShelfCatalog.byId(config.shelfId)?.let { ResStringProvider(it.titleRes) }
         }
 
+        is HomeRowConfig.TraktList -> {
+            ResStringProvider(traktRowTitle(config.kind, config.mediaType))
+        }
+
+        is HomeRowConfig.MdbList -> {
+            ResStringProvider(
+                when (config.list) {
+                    MdbListRow.IMDB_TOP_MOVIES -> R.string.catalog_imdb_top_movies
+                    MdbListRow.IMDB_TOP_SHOWS -> R.string.catalog_imdb_top_series
+                },
+            )
+        }
+
         is HomeRowConfig.TmdbGenre -> {
             val genre = ResStringProvider(config.genre.titleRes)
             when (config.mediaType) {
@@ -82,6 +120,20 @@ fun catalogRowTitle(config: HomeRowConfig): StringProvider? =
             null
         }
     }
+
+/** Home title of a Trakt row: the home mixes movies and series, so the title says which */
+@StringRes
+fun traktRowTitle(
+    kind: TraktListKind,
+    mediaType: TmdbMediaType,
+): Int {
+    val movie = mediaType == TmdbMediaType.MOVIE
+    return when (kind) {
+        TraktListKind.TRENDING -> if (movie) R.string.catalog_trakt_trending_movies else R.string.catalog_trakt_trending_series
+        TraktListKind.ANTICIPATED -> if (movie) R.string.catalog_trakt_anticipated_movies else R.string.catalog_trakt_anticipated_series
+        TraktListKind.POPULAR -> if (movie) R.string.catalog_trakt_popular_movies else R.string.catalog_trakt_popular_series
+    }
+}
 
 /**
  * Default JellyVault home order: trending movies and movies for you, then continue watching, then the other
@@ -122,7 +174,7 @@ fun migrateHomeOrder(rows: List<HomeRowConfig>): List<HomeRowConfig> {
 }
 
 /**
- * "Vos réalisateurs", once, after "Parce que vous avez regardé" (or the last personal row) of a saved home page.
+ * "Your directors", once, after "Because you watched" (or the last personal row) of a saved home page.
  * A home without personal rows is left alone: the user removed them.
  */
 fun addDirectorsRow(rows: List<HomeRowConfig>): List<HomeRowConfig> {

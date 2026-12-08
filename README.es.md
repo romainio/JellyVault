@@ -16,33 +16,48 @@
 
 JellyVault convierte tu biblioteca de Jellyfin en una pantalla de inicio al estilo de las plataformas de streaming:
 títulos en tendencia, recomendaciones a partir de lo que has visto, estudios y géneros. Los títulos que aún no tienes
-se abren en una página completa, y un botón los envía a Radarr o Sonarr.
+se abren en una página completa, y un botón los envía a Radarr o Sonarr. El diseño *Minuit* resulta tranquilo en una
+pantalla grande: una barra superior en lugar de un menú lateral, una suave luz ambiental tomada de las imágenes,
+controles de cristal y una única escala tipográfica.
 
-**Ayuda:** la [guía de usuario](docs/help/es.md) explica la instalación, la clave de TMDB, Radarr/Sonarr, las
-solicitudes, las valoraciones, las actualizaciones y la solución de problemas.
+**Ayuda:** la [guía de usuario](docs/help/es.md) explica la instalación, la navegación, la clave de TMDB, Radarr/Sonarr,
+las solicitudes, las valoraciones, Trakt y MDBList, el sonido en los altavoces del televisor, las actualizaciones y la
+solución de problemas.
 
 ![JellyVault, pantalla de inicio](docs/screenshots/home.jpg)
 
 ## Qué hace JellyVault
 
-- **Inicio en filas**: continuar viendo, tendencias, *Because you watched…*, *Movies for you*, tu lista de seguimiento
-  de TMDB y estantes temáticos.
+- **Inicio en filas**: continuar viendo, tendencias con un top 10, *Because you watched…* (hasta 20 títulos por fila; el
+  título de partida cambia a lo largo de la semana), *Movies for you*, tus directores favoritos, tu lista de seguimiento
+  de TMDB y estantes temáticos. Al arrancar, la última pantalla de inicio aparece al instante y luego se actualiza en
+  segundo plano.
 - **Páginas de descubrimiento** para películas y series: recomendaciones, géneros, estudios y sagas o cadenas, y filas
   de tendencias por plataforma de streaming.
-- **Páginas de título a pantalla completa** con reparto, tráiler y *More like this*, y reproducción de la copia que ya
-  tienes.
+- **Páginas de título a pantalla completa** con reparto, tráiler (el de TMDB cuando tu servidor no tiene ninguno), *More
+  like this* y reproducción de la copia que ya tienes. Las páginas de series cambian de temporada sin salir de la página,
+  muestran los episodios y retoman donde lo dejaste. El botón ⋯ abre un panel lateral con todas las demás acciones:
+  visto, favoritos, versión, audio y subtítulos, eliminar.
 - **Solicitudes**: una película a Radarr, una serie, una temporada o todas las temporadas a Sonarr, con el estado de la
   descarga en la página del título.
-- **Búsqueda** en tu biblioteca y en TMDB a la vez.
+- **Búsqueda** en tu biblioteca y en TMDB a la vez, con un teclado integrado o con el micrófono. Antes de escribir ya
+  están todos los géneros, de películas o de series, con tus géneros favoritos primero.
 - **Vinculación de la cuenta de TMDB**: tus valoraciones y tu lista de seguimiento alimentan las recomendaciones y
   marcan como vistos los títulos valorados.
-- **Cliente de Jellyfin** heredado de Wholphin: vistas de biblioteca, reproducción con ExoPlayer, subtítulos, TV en
+- **Fuentes opcionales**: con una clave gratuita de [Trakt](https://trakt.tv), las filas *Trending on Trakt*, *Most
+  anticipated* y *Popular on Trakt*; con una clave gratuita de [MDBList](https://mdblist.com), las valoraciones de IMDb,
+  Rotten Tomatoes, Metacritic y Letterboxd en las páginas de título y las filas *IMDb Top 250*.
+- **Sonido estéreo para los altavoces de la tele**: las pistas 5.1 y 7.1 se mezclan en estéreo en la tele manteniendo
+  las voces claras, con un modo opcional *Boost voices* para los diálogos tapados por la música.
+- **Cliente de Jellyfin**: vistas de biblioteca, reproducción con ExoPlayer, HDR y Dolby Vision, subtítulos, TV en
   directo, música, trickplay.
 - **Idiomas**: interfaz en inglés y francés; los títulos, sinopsis y géneros de TMDB siguen el idioma de la interfaz.
 
 ![JellyVault, página de título](docs/screenshots/title.jpg)
 
 ![JellyVault, solicitud de una serie](docs/screenshots/request.jpg)
+
+![JellyVault, más opciones](docs/screenshots/options.jpg)
 
 | | |
 |---|---|
@@ -53,10 +68,12 @@ solicitudes, las valoraciones, las actualizaciones y la solución de problemas.
 
 ## Privacidad
 
-Todo se queda en el televisor. Tu clave de TMDB y las direcciones, claves y contraseñas de Radarr/Sonarr se guardan
-solo en el dispositivo. JellyVault se comunica con tu servidor Jellyfin, con TMDB, con tus servidores Radarr/Sonarr,
-con una lista pública del top 10 semanal y con GitHub para buscar actualizaciones. Sin analíticas: tras un fallo, el
-informe solo se envía si lo aceptas, y únicamente a tu propio servidor Jellyfin.
+Todo se queda en el televisor. Tus claves de TMDB, Trakt y MDBList y las direcciones, claves y contraseñas de
+Radarr/Sonarr se guardan solo en el dispositivo. JellyVault se comunica con tu servidor Jellyfin, con TMDB, con tus
+servidores Radarr/Sonarr, con una lista pública del top 10 semanal y con GitHub para buscar actualizaciones. Trakt y
+MDBList solo se contactan cuando introduces sus claves, y solo con identificadores de títulos (ni cuenta, ni biblioteca,
+ni dirección del servidor). Sin analíticas: tras un fallo, el informe solo se envía si lo aceptas, y únicamente a tu
+propio servidor Jellyfin.
 
 ## Instalación
 
@@ -74,7 +91,8 @@ Requisitos: Android TV o Fire TV con Android 6.0 o posterior, un servidor Jellyf
 quieres hacer solicitudes.
 
 Después sigue la [guía de usuario](docs/help/es.md): inicio de sesión en Jellyfin, clave de TMDB en
-*Configuración › TMDB & IMDb ratings*, y las entradas *Radarr* y *Sonarr* de la configuración.
+*Configuración › TMDB & IMDb ratings*, las entradas *Radarr* y *Sonarr* de la configuración y, si quieres, las claves
+de Trakt y MDBList en *Configuración › Configuración avanzada › Catalog*.
 
 ## Limitaciones conocidas
 
@@ -117,12 +135,14 @@ request.
 - [TMDB](https://www.themoviedb.org) por los títulos, imágenes y metadatos. This product uses the TMDB API but is not
   endorsed or certified by TMDB. (Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.)
 - [Radarr](https://radarr.video) y [Sonarr](https://sonarr.tv) para las solicitudes de películas y series.
+- [Trakt](https://trakt.tv) y [MDBList](https://mdblist.com) para las listas de tendencias y las valoraciones opcionales.
 
 ## Licencia
 
 GPL-2.0, consulta [LICENSE](LICENSE). El código es una modificación de Wholphin de damontecres (GPL-2.0); modificaciones
 desde 2026.
 
-Jellyfin, TMDB, Android TV y Fire TV son marcas de sus respectivos propietarios; los nombres, logotipos y
-pósteres de las capturas de pantalla pertenecen a sus propietarios. JellyVault es un proyecto independiente, sin
+Jellyfin, TMDB, Trakt, MDBList, IMDb, Rotten Tomatoes, Metacritic, Letterboxd, Android TV y Fire TV son marcas de sus
+respectivos propietarios; sus nombres y logotipos solo se usan para indicar de dónde viene una valoración. Los nombres,
+logotipos y pósteres de las capturas de pantalla pertenecen a sus propietarios. JellyVault es un proyecto independiente, sin
 afiliación ni respaldo por parte de ellos.

@@ -26,7 +26,7 @@ data class MyLibraryTab(
 )
 
 /**
- * Tabs of "Ma bibliothèque": the first movies library and the first TV shows library, if any
+ * Tabs of "My library": the first movies library and the first TV shows library, if any
  */
 fun myLibraryTabs(libraries: List<Library>): List<MyLibraryTab> =
     listOfNotNull(

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -34,13 +33,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -108,117 +107,105 @@ private fun SwitchServerContentInternal(
     Box(
         modifier = modifier.dimAndBlur(showAddServer || showDeleteDialog != null),
     ) {
+        val light = rememberRoomLightState()
+        RoomLight(light)
+        // Same layout as "Who's watching?" so the tiles sit at the same place on both screens
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    // Center the content like the Select User screen
-                    .align(Alignment.Center)
-                    .padding(16.dp),
+                    .align(Alignment.Center),
         ) {
-            // Match SwitchUser header height (title + subtitle) to align icons vertically across screens
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.select_server),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                // Invisible subtitle placeholder to mirror the server name line on the Select User screen
-                Text(
-                    text = "Server placeholder",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.Transparent,
-                )
-            }
-
-            // Horizontal scrollable list of server icons - centered
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                val focusRequester = remember { FocusRequester() }
-                val firstServerFocus = remember { FocusRequester() }
-                LaunchedEffect(state.loading) {
-                    val state = state
-                    if (state.loading == LoadingState.Success && state.servers.isNotEmpty()) {
-                        firstServerFocus.tryRequestFocus()
-                    } else if (state.loading == LoadingState.Pending) {
-                        firstServerFocus.tryRequestFocus()
-                    }
-                }
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
-                    modifier =
-                        Modifier
-                            .wrapContentWidth()
-                            .focusRestorer(firstServerFocus)
-                            .focusRequester(focusRequester),
-                ) {
-                    itemsIndexed(state.servers) { index, server ->
-                        ServerIconCard(
-                            server = server.server,
-                            connectionStatus = server.status,
-                            serverVersionSupported = server.versionSupported,
-                            isCurrentServer = false, // TODO: Determine current server if needed
-                            onClick = {
-                                when (server.status) {
-                                    is ServerConnectionStatus.Success -> {
-                                        viewModel.switchServer(server.server)
-                                    }
-
-                                    ServerConnectionStatus.Pending -> {
-                                        // Do nothing while pending
-                                    }
-
-                                    is ServerConnectionStatus.Error -> {
-                                        viewModel.testServer(server.server)
-                                    }
-                                }
-                            },
-                            onLongClick = {
-                                showDeleteDialog = server.server
-                            },
-                            allowDelete = true,
-                            modifier =
-                                Modifier
-                                    .onFocusChanged {
-                                        if (it.isFocused) focusedIndex = index
-                                    }.ifElse(
-                                        index == 0,
-                                        Modifier.focusRequester(firstServerFocus),
-                                    ),
-                        )
-                    }
-                    // Add Server card - always rightmost
-                    item {
-                        AddServerCard(
-                            onClick = { showAddServer = true },
-                            modifier =
-                                Modifier
-                                    .onFocusChanged {
-                                        if (it.isFocused) focusedIndex = -1
-                                    }.ifElse(
-                                        state.servers.isEmpty(),
-                                        Modifier.focusRequester(firstServerFocus),
-                                    ),
-                        )
-                    }
+            PickerTitle(stringResource(R.string.jv_which_server))
+            val focusRequester = remember { FocusRequester() }
+            val firstServerFocus = remember { FocusRequester() }
+            LaunchedEffect(state.loading) {
+                // The row composes its tiles while it is measured: wait one frame so there is a tile to focus
+                withFrameNanos { }
+                val state = state
+                if (state.loading == LoadingState.Success && state.servers.isNotEmpty()) {
+                    firstServerFocus.tryRequestFocus()
+                } else if (state.loading == LoadingState.Pending) {
+                    firstServerFocus.tryRequestFocus()
                 }
             }
-            // Non-focusable spacer to mirror the space occupied by the "Switch Servers" button
-            Spacer(
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(ProfileTileDefaults.Gap),
+                contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                // approximate TV button height
-            )
+                        .wrapContentWidth()
+                        .focusRestorer(firstServerFocus)
+                        .focusRequester(focusRequester),
+            ) {
+                itemsIndexed(state.servers) { index, server ->
+                    ServerIconCard(
+                        server = server.server,
+                        connectionStatus = server.status,
+                        serverVersionSupported = server.versionSupported,
+                        onClick = {
+                            when (server.status) {
+                                is ServerConnectionStatus.Success -> {
+                                    viewModel.switchServer(server.server)
+                                }
+
+                                ServerConnectionStatus.Pending -> {
+                                    // Do nothing while pending
+                                }
+
+                                is ServerConnectionStatus.Error -> {
+                                    viewModel.testServer(server.server)
+                                }
+                            }
+                        },
+                        onLongClick = {
+                            showDeleteDialog = server.server
+                        },
+                        allowDelete = true,
+                        lightState = light,
+                        modifier =
+                            Modifier.onFocusChanged {
+                                if (it.hasFocus) focusedIndex = index
+                            },
+                        tileModifier =
+                            Modifier
+                                .testTag("server_tile_$index")
+                                .ifElse(index == 0, Modifier.focusRequester(firstServerFocus)),
+                    )
+                }
+                // Add Server tile - always rightmost
+                item {
+                    AddServerCard(
+                        onClick = { showAddServer = true },
+                        lightState = light,
+                        modifier =
+                            Modifier
+                                .onFocusChanged {
+                                    if (it.hasFocus) focusedIndex = -1
+                                }.ifElse(
+                                    state.servers.isEmpty(),
+                                    Modifier.focusRequester(firstServerFocus),
+                                ),
+                    )
+                }
+            }
+            // The focused server's address, where "Who's watching?" shows the server line (same height as its button)
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.height(34.dp)) {
+                Text(
+                    text =
+                        state.servers
+                            .getOrNull(focusedIndex)
+                            ?.server
+                            ?.url
+                            ?.let { serverHost(it) } ?: "",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = JvColors.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         val errorMessage =

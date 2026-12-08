@@ -10,8 +10,11 @@ import org.jellyfin.sdk.model.api.SortOrder
 import tv.jellyvault.app.catalog.account.TmdbAccountRepository
 import tv.jellyvault.app.catalog.library.LibraryIndex
 import tv.jellyvault.app.catalog.library.TmdbKey
+import tv.jellyvault.app.catalog.shelves.ShelfPeriod
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import tv.jellyvault.app.data.ServerRepository
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
 
@@ -43,8 +46,8 @@ class JellyfinTasteSource
         override suspend fun history(mediaType: TmdbMediaType): TasteHistory {
             val userId = serverRepository.currentUser?.id ?: return TasteHistory(emptyList(), emptySet())
             val jellyfin = if (mediaType == TmdbMediaType.MOVIE) movieHistory(userId) else seriesHistory(userId)
-            // IMDb ratings, copied to the linked TMDB account
-            return jellyfin.withRatings(account.snapshot().ratings, mediaType)
+            // IMDb ratings, copied to the linked TMDB account; the best ones take turns twice a week, like the home shelves
+            return jellyfin.withRatings(account.snapshot().ratings, mediaType, rotation = ShelfPeriod.of(LocalDate.now()).seed)
         }
 
         private suspend fun movieHistory(userId: UUID): TasteHistory {
@@ -66,7 +69,10 @@ class JellyfinTasteSource
                         .content.items
                         .associateBy { it.id }
                 }
-            val played = seriesIds.mapNotNull { seriesById[it]?.toPlayed(TmdbMediaType.TV) }
+            // Newest first: the first episode met of each series is its latest play
+            val playedAt = HashMap<UUID, LocalDateTime?>()
+            episodes.forEach { episode -> episode.seriesId?.let { playedAt.putIfAbsent(it, episode.userData?.lastPlayedDate) } }
+            val played = seriesIds.mapNotNull { id -> seriesById[id]?.toPlayed(TmdbMediaType.TV)?.copy(playedAt = playedAt[id]) }
             val favorites = query(userId, BaseItemKind.SERIES, isFavorite = true).mapNotNull { it.toPlayed(TmdbMediaType.TV) }
             return build(played, favorites)
         }
@@ -79,6 +85,7 @@ class JellyfinTasteSource
             favorites = favorites.map { it.key }.toSet(),
             maxSeeds = MAX_SEEDS,
             favoriteTitles = favorites.associate { it.key to it.title },
+            recentSince = LocalDateTime.now().minusDays(RECENT_PLAY_DAYS),
         )
 
         private suspend fun query(
@@ -104,12 +111,15 @@ class JellyfinTasteSource
 
         private fun BaseItemDto.toPlayed(type: TmdbMediaType): PlayedTitle? {
             val tmdbId = LibraryIndex.parseTmdbId(providerIds) ?: return null
-            return PlayedTitle(TmdbKey(type, tmdbId), name.orEmpty())
+            return PlayedTitle(TmdbKey(type, tmdbId), name.orEmpty(), userData?.lastPlayedDate)
         }
 
         companion object {
             const val MAX_SEEDS = MAX_TASTE_SEEDS
             const val TITLE_LIMIT = 200
             const val EPISODE_LIMIT = 300
+
+            /** A title played in the last two weeks leads the "because you watched" rows */
+            const val RECENT_PLAY_DAYS = 14L
         }
     }

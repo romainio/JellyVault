@@ -20,7 +20,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Result of « Actualiser »: whether Jellyfin accepted the scan
+ * Result of Refresh: whether Jellyfin accepted the scan
  */
 data class RefreshOutcome(
     val scanRequested: Boolean,
@@ -100,7 +100,7 @@ class RequestService
         }
 
         /**
-         * « Actualiser »: ask Jellyfin to scan, read its library again, then watch closely for a minute
+         * Refresh: ask Jellyfin to scan, read its library again, then watch closely for a minute
          */
         suspend fun refreshNow(): RefreshOutcome {
             val scan = librarySource.requestLibraryScan()

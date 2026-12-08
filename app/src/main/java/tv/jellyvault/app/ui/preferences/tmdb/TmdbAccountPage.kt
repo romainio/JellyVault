@@ -35,7 +35,7 @@ import tv.jellyvault.app.ui.preferences.StringInputDialog
 import tv.jellyvault.app.ui.tryRequestFocus
 
 /**
- * Link the TMDB account that holds the ratings: a QR code to approve on a phone, then "C'est validé"
+ * Link the TMDB account that holds the ratings: a QR code to approve on a phone, then "Done, it's approved"
  */
 @Composable
 fun TmdbAccountPage(
@@ -57,7 +57,7 @@ fun TmdbAccountPage(
         item {
             Text(
                 text = stringResource(R.string.tmdb_account),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(bottom = 8.dp),
             )

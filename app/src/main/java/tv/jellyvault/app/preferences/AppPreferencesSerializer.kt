@@ -213,6 +213,15 @@ inline fun AppPreferences.updatePlaybackOverrides(block: PlaybackOverrides.Build
         overrides = overrides.toBuilder().apply(block).build()
     }
 
+/**
+ * Turns the stereo sound option on or off. "Prefer AC3 for surround" asks for the opposite
+ * (surround sent to a receiver), so turning stereo on switches it off.
+ */
+fun AppPreferences.withStereoSound(enabled: Boolean): AppPreferences {
+    val prefs = if (enabled) updateExperimentalPreferences { preferAc3Surround = false } else this
+    return prefs.updatePlaybackOverrides { downmixStereo = enabled }
+}
+
 inline fun AppPreferences.updateMpvOptions(block: MpvOptions.Builder.() -> Unit): AppPreferences =
     updatePlaybackPreferences {
         mpvOptions = mpvOptions.toBuilder().apply(block).build()

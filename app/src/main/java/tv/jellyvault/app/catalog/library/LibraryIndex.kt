@@ -2,6 +2,8 @@ package tv.jellyvault.app.catalog.library
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -40,6 +42,7 @@ class LibraryIndex
         serverRepository: ServerRepository,
         @param:IoCoroutineScope private val scope: CoroutineScope,
         private val tmdbCredential: TmdbCredential,
+        private val store: LibraryIndexStore = LibraryIndexStore.NONE,
     ) {
         /**
          * The index is only used by TMDB rows: don't load the whole library while TMDB is not configured.
@@ -86,7 +89,8 @@ class LibraryIndex
                     .distinctUntilChanged()
                     .collectLatest { userId ->
                         currentUserId = userId
-                        _index.value = null
+                        // The last index of this user at once (owned marks right away), refreshed just below
+                        _index.value = if (userId != null && enabled) store.read(userId) else null
                         lastLoadMs = 0L
                         hasUser = userId != null
                         if (userId != null && enabled) {
@@ -108,13 +112,18 @@ class LibraryIndex
             val targetUserId = currentUserId
             mutex.withLock {
                 try {
-                    val map = HashMap<TmdbKey, UUID>()
-                    load(BaseItemKind.MOVIE, TmdbMediaType.MOVIE, map)
-                    load(BaseItemKind.SERIES, TmdbMediaType.TV, map)
+                    // Movies and series side by side
+                    val map =
+                        coroutineScope {
+                            val movies = async { HashMap<TmdbKey, UUID>().also { load(BaseItemKind.MOVIE, TmdbMediaType.MOVIE, it) } }
+                            val series = async { HashMap<TmdbKey, UUID>().also { load(BaseItemKind.SERIES, TmdbMediaType.TV, it) } }
+                            movies.await().apply { putAll(series.await()) }
+                        }
                     if (currentUserId == targetUserId) {
                         _index.value = map
                         lastLoadMs = now()
                         Timber.d("Library index loaded: %s items", map.size)
+                        targetUserId?.let { store.write(it, map) }
                     } else {
                         Timber.d("Discarding library index refresh for user %s: no longer current", targetUserId)
                     }

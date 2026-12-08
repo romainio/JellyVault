@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,8 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -33,8 +34,9 @@ import tv.jellyvault.app.ui.PreviewTvSpec
 import tv.jellyvault.app.ui.components.Genre
 import tv.jellyvault.app.ui.setup.rememberIdColor
 import tv.jellyvault.app.ui.theme.JellyVaultTheme
-import tv.jellyvault.app.ui.theme.jv.JvCardDefaults
+import tv.jellyvault.app.ui.theme.jv.JvCard
 import tv.jellyvault.app.ui.theme.jv.JvShapes
+import tv.jellyvault.app.ui.theme.jv.shimmer
 import java.util.UUID
 
 @Composable
@@ -65,27 +67,25 @@ fun GenreCard(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val background = rememberIdColor(genreId).copy(alpha = .6f)
-    Card(
+    // Same look as a TV Material Card, without recomposing on each frame of its focus animation
+    JvCard(
         modifier = modifier,
         onClick = onClick,
         onLongClick = onLongClick,
         interactionSource = interactionSource,
-        scale = JvCardDefaults.scale(),
-        border = JvCardDefaults.border(JvShapes.Landscape),
-        glow = JvCardDefaults.glow(),
-        shape = JvCardDefaults.shape(JvShapes.Landscape),
-        colors =
-            CardDefaults.colors(
-                containerColor = Color.Transparent,
-            ),
+        shape = JvShapes.Landscape,
+        containerColor = Color.Transparent,
     ) {
+        var imageLoaded by remember(imageUrl) { mutableStateOf(false) }
         Box(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
                     .aspectRatio(AspectRatios.WIDE)
                     .fillMaxSize()
-                    .clip(JvShapes.Landscape),
+                    .clip(JvShapes.Landscape)
+                    // The shimmer shows while the picture is on its way
+                    .shimmer(active = imageUrl != null && !imageLoaded),
         ) {
             if (imageUrl != null) {
                 AsyncImage(
@@ -97,6 +97,8 @@ fun GenreCard(
                             .build(),
                     contentScale = ContentScale.Crop,
                     contentDescription = null,
+                    onSuccess = { imageLoaded = true },
+                    onError = { imageLoaded = true },
                     modifier =
                         Modifier
                             .aspectRatio(AspectRatios.WIDE)

@@ -71,6 +71,7 @@ class TestMainActivityViewModel {
             backdropService,
             appUpgradeHandler,
             intentService,
+            mockk(relaxed = true),
         )
 
     private val serverId = UUID.randomUUID()

@@ -39,10 +39,15 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.compose.useExistingImageAsPlaceholder
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import coil3.request.transitionFactory
 import tv.jellyvault.app.preferences.BackdropStyle
 import tv.jellyvault.app.services.BackdropResult
 import tv.jellyvault.app.ui.CrossFadeFactory
+import tv.jellyvault.app.ui.theme.jv.JvFx
+import tv.jellyvault.app.ui.theme.jv.MeltTransformation
+import tv.jellyvault.app.ui.theme.jv.SoftGlowTransformation
+import tv.jellyvault.app.ui.theme.jv.tinyImageUrl
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -96,63 +101,106 @@ fun Backdrop(
         Box(
             modifier = modifier.fillMaxSize(),
         ) {
+            // Ambient light: the same picture decoded tiny and stretched over the whole screen, so its colours spill
+            // behind the page like an ambilight. Costs one small bitmap, no blur pass.
+            if (backdrop.imageUrl != null && JvFx.ambient) {
+                // A small decode blurred on the CPU, then stretched over the screen: the picture's colours as a soft
+                // light, on every TV (the GPU blur is not reliable on all of them).
+                // Remembered: a request built again on each recomposition (a dim change) is never equal to the last one
+                // (the transformation has no equals), so Coil would restart it
+                val context = LocalContext.current
+                val ambientRequest =
+                    remember(context, backdrop.imageUrl) {
+                        ImageRequest
+                            .Builder(context)
+                            .data(tinyImageUrl(backdrop.imageUrl, BackdropGeometry.AMBIENT_WIDTH))
+                            .size(BackdropGeometry.AMBIENT_WIDTH, BackdropGeometry.AMBIENT_HEIGHT)
+                            .transformations(
+                                SoftGlowTransformation(
+                                    padding = 0,
+                                    radius = BackdropGeometry.AMBIENT_BLUR,
+                                    saturation = 1.6f,
+                                    brightness = 0.8f,
+                                ),
+                            )
+                            // Swapped at once: a cross-fade would draw two full-screen pictures on every frame of it
+                            .build()
+                    }
+                AsyncImage(
+                    model = ambientRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    // Opaque, colours prepared once in the transformation: the cheapest full-screen draw
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Box(
                 modifier =
                     Modifier
                         .align(Alignment.TopEnd)
                         .fillMaxWidth()
+                        // The fade into the ambient light is baked into the picture (MeltTransformation), not drawn live
                         .aspectRatio(BackdropGeometry.ASPECT),
             ) {
-                AsyncImage(
-                    model =
+                val context = LocalContext.current
+                val request =
+                    remember(context, backdrop.imageUrl, useExistingImageAsPlaceholder, crossfadeDuration, isRtl) {
                         ImageRequest
-                            .Builder(LocalContext.current)
+                            .Builder(context)
                             .data(backdrop.imageUrl)
                             .useExistingImageAsPlaceholder(useExistingImageAsPlaceholder)
-                            .transitionFactory(CrossFadeFactory(minOf(crossfadeDuration, MAX_CROSSFADE)))
-                            .build(),
+                            .apply {
+                                // The picture melts into the ambient light on the text side and at the bottom
+                                if (JvFx.melt) {
+                                    transformations(
+                                        MeltTransformation(
+                                            leftFadeEnd = BackdropGeometry.LEFT_FADE_END,
+                                            leftAlpha = 0.25f,
+                                            bottomFadeStart = BackdropGeometry.BOTTOM_FADE_START,
+                                            rtl = isRtl,
+                                        ),
+                                    )
+                                }
+                            }.transitionFactory(CrossFadeFactory(minOf(crossfadeDuration, MAX_CROSSFADE)))
+                            .build()
+                    }
+                AsyncImage(
+                    model = request,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxSize(),
                 )
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .drawBehind {
-                                val fadeEnd = size.width * BackdropGeometry.LEFT_FADE_END
-                                // The image fills the screen: darken the text side (not a full fade) and fade out the bottom
-                                drawRect(
-                                    brush =
-                                        Brush.horizontalGradient(
-                                            colorStops =
-                                                arrayOf(
-                                                    0f to baseBackgroundColor.copy(alpha = 0.95f),
-                                                    0.45f to baseBackgroundColor.copy(alpha = 0.7f),
-                                                    1f to Color.Transparent,
-                                                ),
-                                            startX = if (isRtl) size.width else 0f,
-                                            endX = if (isRtl) size.width - fadeEnd else fadeEnd,
-                                        ),
-                                    // Only where the scrim shows: each full-screen pass costs a weak TV GPU several ms
-                                    topLeft = Offset(if (isRtl) size.width - fadeEnd else 0f, 0f),
-                                    size = Size(fadeEnd, size.height),
-                                )
-                                val fadeTop = size.height * BackdropGeometry.BOTTOM_FADE_START
-                                drawRect(
-                                    brush =
-                                        Brush.verticalGradient(
-                                            colors = listOf(Color.Transparent, baseBackgroundColor),
-                                            startY = fadeTop,
-                                            endY = size.height,
-                                        ),
-                                    topLeft = Offset(0f, fadeTop),
-                                    size = Size(size.width, size.height - fadeTop),
-                                )
-                            },
-                )
             }
+            // Text-side scrim, outside the faded picture so the fade does not wipe it out
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .fillMaxWidth()
+                        .aspectRatio(BackdropGeometry.ASPECT)
+                        .drawBehind {
+                            val fadeEnd = size.width * BackdropGeometry.LEFT_FADE_END
+                            // The image fills the screen: darken the text side (not a full fade) and fade out the bottom
+                            drawRect(
+                                brush =
+                                    Brush.horizontalGradient(
+                                        colorStops =
+                                            arrayOf(
+                                                // Text scrim: 88 % at the edge, 70 % a third in, gone past the middle
+                                                0f to baseBackgroundColor.copy(alpha = 0.88f),
+                                                0.48f to baseBackgroundColor.copy(alpha = 0.7f),
+                                                1f to Color.Transparent,
+                                            ),
+                                        startX = if (isRtl) size.width else 0f,
+                                        endX = if (isRtl) size.width - fadeEnd else fadeEnd,
+                                    ),
+                                // Only where the scrim shows: each full-screen pass costs a weak TV GPU several ms
+                                topLeft = Offset(if (isRtl) size.width - fadeEnd else 0f, 0f),
+                                size = Size(fadeEnd, size.height),
+                            )
+                        },
+            )
             // Screen-wide scrims: no visible edge where the image box starts
             Box(
                 modifier =
@@ -195,6 +243,11 @@ object BackdropGeometry {
 
     /** A title page scrolled down to its rows */
     const val DIM_ROWS = 0.6f
+
+    /** Ambient light: decoded this small, stretched, it reads as a soft blur of the picture's colours */
+    const val AMBIENT_WIDTH = 64
+    const val AMBIENT_HEIGHT = 36
+    const val AMBIENT_BLUR = 4
 }
 
 /**
