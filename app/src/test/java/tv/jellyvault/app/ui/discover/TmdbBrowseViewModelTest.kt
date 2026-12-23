@@ -73,6 +73,7 @@ class TmdbBrowseViewModelTest {
     fun genre_page_loads_its_first_rows_then_the_next_ones_and_the_grid() {
         val vm = vm()
         vm.init(BrowseTarget.Genre(CatalogGenre.ANIMATION, TmdbMediaType.MOVIE))
+
         fun loaded() = vm.rows.value.count { it is HomeRowLoadingState.Success }
         assertTrue(vm.rows.value.size > 20)
         assertEquals(5, loaded())

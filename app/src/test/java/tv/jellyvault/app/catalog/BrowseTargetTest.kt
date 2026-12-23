@@ -81,7 +81,9 @@ class BrowseTargetTest {
 
     @Test
     fun series_pages_leave_news_reality_and_talk_shows_out_except_documentaries() {
-        assertTrue(genreRows(CatalogGenre.COMEDY, TmdbMediaType.TV).all { it.query()!!.withoutGenreIds.containsAll(listOf(10763, 10764, 10767)) })
+        assertTrue(
+            genreRows(CatalogGenre.COMEDY, TmdbMediaType.TV).all { it.query()!!.withoutGenreIds.containsAll(listOf(10763, 10764, 10767)) },
+        )
         assertTrue(genreRows(CatalogGenre.DOCUMENTARY, TmdbMediaType.TV).none { 10764 in it.query()!!.withoutGenreIds })
     }
 
@@ -238,7 +240,11 @@ class BrowseTargetTest {
         assertNull((superheroes.first().kind as BrowseRowKind.LongRow).trendingIn)
         // A theme of a keyword genre asks for both keywords
         assertTrue(superheroes.any { it.query()!!.params(1)["with_keywords"] == "9715,155030" })
-        assertTrue(queries(BrowseTarget.Genre(CatalogGenre.TRUE_STORY, TmdbMediaType.TV)).all { it.params(1)["with_keywords"]!!.startsWith("9672") })
+        assertTrue(
+            queries(BrowseTarget.Genre(CatalogGenre.TRUE_STORY, TmdbMediaType.TV)).all {
+                it.params(1)["with_keywords"]!!.startsWith("9672")
+            },
+        )
         assertTrue(genreRows(CatalogGenre.SPORTS, TmdbMediaType.TV).isEmpty())
     }
 }

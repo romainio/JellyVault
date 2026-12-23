@@ -335,7 +335,7 @@ class Recommender
             fun profile(seed: TasteSeed): Deferred<TmdbSeedProfile?> =
                 call("profile" to seed.key, null) { tmdb.seedProfile(mediaType, seed.key.tmdbId) }
 
-            fun discover(query: TmdbDiscoverQuery): Deferred<List<TmdbItem>> = 
+            fun discover(query: TmdbDiscoverQuery): Deferred<List<TmdbItem>> =
                 call(query, emptyList()) { catalog.available(tmdb.discover(query).items) }
         }
 

@@ -58,8 +58,11 @@ class Availability(
         return when {
             // Listed before its date is known
             released == null -> Answer.ASK
+
             released > day -> Answer.NO
+
             released < day.minusDays(HOME_BY_DAYS) -> Answer.YES
+
             else -> Answer.ASK
         }
     }

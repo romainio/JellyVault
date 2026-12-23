@@ -118,6 +118,7 @@ class JellyfinTasteSource
 
         companion object {
             const val MAX_SEEDS = MAX_TASTE_SEEDS
+
             /** High enough for a whole library: a title past the limit would be recommended again */
             const val TITLE_LIMIT = 1000
             const val EPISODE_LIMIT = 1000

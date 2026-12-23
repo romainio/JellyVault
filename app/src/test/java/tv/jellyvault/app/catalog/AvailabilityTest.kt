@@ -78,7 +78,11 @@ class AvailabilityTest {
     fun a_title_of_the_library_always_stays() =
         runTest {
             coEvery { tmdb.homeRelease(any()) } returns null
-            val index = mockk<LibraryIndex> { coEvery { awaitIndex(any()) } returns mapOf(TmdbKey(TmdbMediaType.MOVIE, 2) to UUID.randomUUID()) }
+            val index =
+                mockk<LibraryIndex> {
+                    coEvery { awaitIndex(any()) } returns
+                        mapOf(TmdbKey(TmdbMediaType.MOVIE, 2) to UUID.randomUUID())
+                }
             val repo = CatalogRepository(tmdb, index, mockk(relaxed = true), mockk(relaxed = true)).also { it.today = { today } }
             val items = listOf(film(1, "2026-12-16"), film(2, "2026-12-16"), film(3, "2020-01-01"))
             assertEquals(listOf(2, 3), repo.available(items).map { it.tmdbId })

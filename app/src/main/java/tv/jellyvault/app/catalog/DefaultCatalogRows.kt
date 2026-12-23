@@ -15,9 +15,7 @@ import tv.jellyvault.app.ui.util.StringProvider
  * The catalog rows of the default JellyVault home page, empty if TMDB is not configured. The trending rows mix in Trakt's
  * list by themselves when there is a key; its own rows are in the row editor.
  */
-fun defaultCatalogRows(
-    isConfigured: Boolean,
-): List<HomeRowConfig> =
+fun defaultCatalogRows(isConfigured: Boolean): List<HomeRowConfig> =
     if (!isConfigured) {
         emptyList()
     } else {

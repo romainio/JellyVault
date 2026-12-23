@@ -132,8 +132,7 @@ class CatalogRepository
                 mixTrends(fromTmdb, trakt.fitting(), TrendWeights.of(mediaType, genre))
             }
 
-        private fun TmdbDiscoverQuery.hasGenreOf(item: TmdbItem) =
-            genreId in item.genreIds && item.genreIds.none { it in withoutGenreIds }
+        private fun TmdbDiscoverQuery.hasGenreOf(item: TmdbItem) = genreId in item.genreIds && item.genreIds.none { it in withoutGenreIds }
 
         /**
          * A row of a genre page: up to [LONG_ROW_SIZE] titles, none of [exclude]. Short of [LONG_ROW_MIN] titles it takes
@@ -191,10 +190,26 @@ class CatalogRepository
             val index = page - trendPages
             val items =
                 when {
-                    index < 1 -> orEmpty("Genre trends") { trends(row.query.mediaType, row.trendingIn) }
-                    index <= known -> tmdb.discover(row.query, index).items.forQuery(row.query)
-                    lesserKnown != null && index <= known + fewVotes -> tmdb.discover(lesserKnown, index - known).items.forQuery(lesserKnown)
-                    else -> emptyList()
+                    index < 1 -> {
+                        orEmpty("Genre trends") { trends(row.query.mediaType, row.trendingIn) }
+                    }
+
+                    index <= known -> {
+                        tmdb.discover(row.query, index).items.forQuery(row.query)
+                    }
+
+                    lesserKnown != null && index <= known + fewVotes -> {
+                        tmdb
+                            .discover(
+                                lesserKnown,
+                                index - known,
+                            ).items
+                            .forQuery(lesserKnown)
+                    }
+
+                    else -> {
+                        emptyList()
+                    }
                 }
             return toCards(available(items)) to trendPages + known + fewVotes
         }
@@ -302,8 +317,7 @@ class CatalogRepository
             return emptyList()
         }
 
-        suspend fun queryRow(query: TmdbDiscoverQuery): List<MediaCard> =
-            toCards(available(tmdb.discover(query).items.forQuery(query)))
+        suspend fun queryRow(query: TmdbDiscoverQuery): List<MediaCard> = toCards(available(tmdb.discover(query).items.forQuery(query)))
 
         /**
          * [query] without the titles of the rows above it ([exclude]), empty when too few are left to make a row worth showing
@@ -317,7 +331,15 @@ class CatalogRepository
             val first = tmdb.discover(query)
             val more = (2..minOf(pages, first.totalPages)).flatMap { page -> secondPage { tmdb.discover(query, page).items } }
             val items =
-                available((first.items + more).forQuery(query)).let { if (onePerSaga) it.distinctBy { item -> sagaKey(item.title) } else it }
+                available((first.items + more).forQuery(query)).let {
+                    if (onePerSaga) {
+                        it.distinctBy { item ->
+                            sagaKey(item.title)
+                        }
+                    } else {
+                        it
+                    }
+                }
             if (exclude.isEmpty()) return toCards(items)
             // Same requests as the rows above: answered from the TMDB cache
             val shown = exclude.flatMap { tmdb.discover(it).items.forQuery(it) }.map { it.key }.toSet()

@@ -697,10 +697,6 @@ private fun ExtraRows.movieRows(genre: CatalogGenre): List<GenreExtraRow> =
                 keywords(R.string.row_animals, Kw.TALKING_ANIMAL, Kw.ANIMALS),
             )
         }
-
-        else -> {
-            emptyList()
-        }
     }
 
 private fun ExtraRows.seriesRows(genre: CatalogGenre): List<GenreExtraRow> =

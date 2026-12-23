@@ -189,7 +189,6 @@ private fun baseQuery(target: BrowseTarget): TmdbDiscoverQuery? =
             target.genre.discoverQuery(target.mediaType)
         }
 
-
         is BrowseTarget.Studio -> {
             TmdbDiscoverQuery(TmdbMediaType.MOVIE, companyId = target.studio.companyId)
         }
@@ -343,11 +342,25 @@ private fun genreRows(
                     BrowseRowKind.LongRow(
                         base.copy(
                             releasedAfter = today.minusYears(1),
-                            minVotes = if (genre.fewVotes) KEYWORD_GENRE_FEW_VOTES else if (movie) NEW_MIN_VOTES else NEW_MIN_VOTES_TV,
+                            minVotes =
+                                if (genre.fewVotes) {
+                                    KEYWORD_GENRE_FEW_VOTES
+                                } else if (movie) {
+                                    NEW_MIN_VOTES
+                                } else {
+                                    NEW_MIN_VOTES_TV
+                                },
                             mainstreamOnly = true,
                         ),
                         RowDedupe.HIGHLIGHT,
-                        fallbackVotes = if (genre.fewVotes) KEYWORD_GENRE_FEW_VOTES else if (movie) NEW_MIN_VOTES_TV else LOWEST_VOTES,
+                        fallbackVotes =
+                            if (genre.fewVotes) {
+                                KEYWORD_GENRE_FEW_VOTES
+                            } else if (movie) {
+                                NEW_MIN_VOTES_TV
+                            } else {
+                                LOWEST_VOTES
+                            },
                     ),
                     ResStringProvider(R.string.browse_new),
                     group = RowGroup.HIGHLIGHTS,

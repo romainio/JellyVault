@@ -319,7 +319,11 @@ class TmdbClientTest {
                  {"iso_3166_1":"FR","release_dates":[{"type":3,"release_date":"2026-09-02T00:00:00.000Z"},{"type":5,"release_date":"2027-01-06T00:00:00.000Z"}]},
                  {"iso_3166_1":"US","release_dates":[{"type":4,"release_date":"2026-11-20T00:00:00.000Z","certification":"R"}]}]}
                 """.trimIndent()
-            val cinemas = """{"id":2,"results":[{"iso_3166_1":"US","release_dates":[{"type":3,"release_date":"2026-12-18T00:00:00.000Z"}]}]}"""
+            val cinemas =
+                """
+                {"id":2,"results":[
+                 {"iso_3166_1":"US","release_dates":[{"type":3,"release_date":"2026-12-18T00:00:00.000Z"}]}]}
+                """.trimIndent()
             val fake = FakeTmdb(mapOf("/3/movie/1/release_dates" to (200 to body), "/3/movie/2/release_dates" to (200 to cinemas)))
             val client = client(fake)
             assertEquals(java.time.LocalDate.of(2026, 11, 20), client.homeRelease(1))

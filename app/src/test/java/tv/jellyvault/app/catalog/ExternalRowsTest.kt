@@ -117,7 +117,8 @@ class ExternalRowsTest {
             coEvery { tmdb.trending(TmdbMediaType.MOVIE, any()) } returns emptyList()
             coEvery { tmdb.trending(TmdbMediaType.MOVIE) } returns listOf(item(1), item(2), item(3))
             // 9 is foreign and little known, but trending on both sides of the world
-            val repo = repo(FakeSources(trakt = listOf(item(3), item(9, language = "ko", votes = 400), item(8, language = "ko", votes = 3))))
+            val repo =
+                repo(FakeSources(trakt = listOf(item(3), item(9, language = "ko", votes = 400), item(8, language = "ko", votes = 3))))
             assertEquals(listOf(3, 1, 2, 9), repo.trendingRow(TmdbMediaType.MOVIE).map { it.tmdb!!.tmdbId })
         }
 
