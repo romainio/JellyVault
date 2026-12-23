@@ -33,6 +33,8 @@ Building needs JDK 21 (what the CI uses; Android Studio's bundled JBR works) and
 ./gradlew :app:testDefaultDebugUnitTest
 ```
 
+Before opening a pull request, run `scripts/check.sh`: the format, the build and the unit tests, as in the CI. The format part needs [pipx](https://pipx.pypa.io) or [pre-commit](https://pre-commit.com).
+
 The app has three flavors (`default`, `appstore`, `firetv`); the `default` one is what the tasks above build. The package is `tv.jellyvault.app` (`tv.jellyvault.app.debug` for debug builds).
 
 It is recommended to use a recent version of [Android Studio](https://developer.android.com/studio). Make sure the [version is compatible](https://developer.android.com/build/releases/gradle-plugin#android_gradle_plugin_and_android_studio_compatibility) with the Android Gradle Plugin version in [`gradle/libs.versions.toml`](./gradle/libs.versions.toml).
@@ -50,6 +52,8 @@ JellyVault can use the Media3 ffmpeg/av1 decoders for extra playback compatibili
 libMPV is not bundled: the `mpv-stub` module keeps the MPV backend compiling, and playback falls back to ExoPlayer.
 
 #### Release signing
+
+The tag must be on `main`. The job runs in the `release` GitHub environment, whose reviewers approve it first.
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which signs the release APKs with four repository secrets: `SIGNING_KEY` (the keystore, base64 without line breaks), `KEY_ALIAS`, `KEY_PASSWORD` and `KEY_STORE_PASSWORD`. Without them the build is unsigned and the signature check fails the run.
 

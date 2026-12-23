@@ -197,6 +197,8 @@ configure<ApplicationExtension> {
                 // assertions in tests (e.g. TmdbClientTest). Recovery only helps readability of
                 // stack traces, so it is safe to disable for unit tests.
                 it.systemProperty("kotlinx.coroutines.stacktrace.recovery", "false")
+                // Half the cores: the suite takes half the time, and the machine stays usable
+                it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
             }
         }
     }
