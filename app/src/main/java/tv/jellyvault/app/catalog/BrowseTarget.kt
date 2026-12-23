@@ -24,6 +24,14 @@ sealed interface BrowseTarget {
         override val mediaType: TmdbMediaType,
     ) : BrowseTarget
 
+    /** Every title of one row of a genre page: "See more" at the end of the row [index] of its [browseRows] */
+    @Serializable
+    data class GenreRow(
+        val genre: CatalogGenre,
+        override val mediaType: TmdbMediaType,
+        val index: Int,
+    ) : BrowseTarget
+
     @Serializable
     data class Studio(
         val studio: CatalogStudio,
@@ -92,6 +100,19 @@ sealed interface BrowseRowKind {
     data class SagaParts(
         val saga: CatalogSaga,
     ) : BrowseRowKind
+
+    /**
+     * A row of a genre page: up to [LONG_ROW_SIZE] titles then "See more", hidden under [LONG_ROW_MIN] titles
+     */
+    data class LongRow(
+        val query: TmdbDiscoverQuery,
+        val dedupe: RowDedupe,
+        /** Vote floor the row falls back to when it runs short */
+        val fallbackVotes: Int = maxOf(LOWEST_VOTES, query.minVotes / 4),
+        val onePerSaga: Boolean = false,
+        /** Starts with what is trending in this genre, [query] only completes it */
+        val trendingIn: CatalogGenre? = null,
+    ) : BrowseRowKind
 }
 
 data class BrowseRowSpec(
@@ -99,7 +120,18 @@ data class BrowseRowSpec(
     val title: StringProvider,
     /** The row is named after its TMDB collection once loaded ("Avengers"), [title] until then */
     val titleFromCollection: Boolean = false,
+    /** The part of the genre page the row is in, null on the other pages */
+    val group: RowGroup? = null,
 )
+
+/** Titles of a genre page's row before "See more" */
+const val LONG_ROW_SIZE = 25
+
+/** A genre page's row with fewer titles is not shown */
+const val LONG_ROW_MIN = 15
+
+/** Under this many votes nobody knows the title */
+private const val LOWEST_VOTES = 20
 
 private const val POPULAR_MIN_VOTES = 200
 private const val POPULAR_MIN_RATING = 5.0
@@ -121,8 +153,16 @@ private const val ANIMATION = 16
 /** Genres whose pages may show cartoons */
 private val CARTOON_GENRES = setOf(CatalogGenre.ANIMATION, CatalogGenre.CARTOONS, CatalogGenre.FAMILY)
 
+/** TMDB's news, reality and talk shows: they fill the popular series, except where they belong */
+private val TV_SHOW_GENRES = listOf(10763, 10764, 10767)
+
 /** Genres left out of every row of a genre page */
-private fun excludedGenres(genre: CatalogGenre): List<Int> = if (genre in CARTOON_GENRES) emptyList() else listOf(ANIMATION)
+internal fun excludedGenres(
+    genre: CatalogGenre,
+    type: TmdbMediaType,
+): List<Int> =
+    (if (genre in CARTOON_GENRES) emptyList() else listOf(ANIMATION)) +
+        if (type == TmdbMediaType.TV && genre != CatalogGenre.DOCUMENTARY) TV_SHOW_GENRES else emptyList()
 
 /**
  * Every title of a genre for [type], null when the genre has no equivalent for it: its studios, its keywords (stand-up),
@@ -136,7 +176,7 @@ fun CatalogGenre.discoverQuery(type: TmdbMediaType): TmdbDiscoverQuery? {
         companyIds = companyIds,
         keywordIds = keywordIds,
         withoutKeywordIds = withoutKeywordIds,
-        withoutGenreIds = excludedGenres(this),
+        withoutGenreIds = excludedGenres(this, type),
     )
 }
 
@@ -148,6 +188,7 @@ private fun baseQuery(target: BrowseTarget): TmdbDiscoverQuery? =
         is BrowseTarget.Genre -> {
             target.genre.discoverQuery(target.mediaType)
         }
+
 
         is BrowseTarget.Studio -> {
             TmdbDiscoverQuery(TmdbMediaType.MOVIE, companyId = target.studio.companyId)
@@ -167,6 +208,7 @@ private fun baseQuery(target: BrowseTarget): TmdbDiscoverQuery? =
 
         is BrowseTarget.Saga,
         is BrowseTarget.AnyCollection,
+        is BrowseTarget.GenreRow,
         -> {
             null
         }
@@ -185,6 +227,12 @@ fun gridQuery(target: BrowseTarget): TmdbDiscoverQuery? {
     return base.popular(mainstream = target is BrowseTarget.Genre)
 }
 
+/** The row of the genre page [target] shows in full, null when that page has no such row anymore */
+fun browseRow(
+    target: BrowseTarget.GenreRow,
+    today: LocalDate,
+): BrowseRowSpec? = browseRows(BrowseTarget.Genre(target.genre, target.mediaType), today).getOrNull(target.index)
+
 /**
  * Themed rows of a browse page, streaming-service style
  */
@@ -198,6 +246,8 @@ fun browseRows(
     if (target is BrowseTarget.Saga) {
         return listOf(BrowseRowSpec(BrowseRowKind.SagaParts(target.saga), ResStringProvider(R.string.browse_saga_all)))
     }
+    // Its titles are all in the grid
+    if (target is BrowseTarget.GenreRow) return emptyList()
     val base = baseQuery(target) ?: return emptyList()
     if (target is BrowseTarget.Genre) return genreRows(target, base, today)
     val sagas = studioSagas(base.companyId).map(::sagaRow)
@@ -244,58 +294,145 @@ private fun row(
 private fun sagaRow(saga: StudioSaga) =
     BrowseRowSpec(BrowseRowKind.CollectionParts(saga.collectionId), StringStringProvider(saga.name), titleFromCollection = true)
 
+/** The popular titles of a genre page, which its themes, countries and decades are picked from */
+private fun genrePopular(
+    genre: CatalogGenre,
+    base: TmdbDiscoverQuery,
+) = base.copy(
+    minVotes =
+        when {
+            genre.fewVotes || genre == CatalogGenre.DOCUMENTARY -> KEYWORD_GENRE_POPULAR_MIN_VOTES
+            base.mediaType == TmdbMediaType.MOVIE -> POPULAR_MIN_VOTES
+            else -> GENRE_POPULAR_MIN_VOTES_TV
+        },
+    minRating = POPULAR_MIN_RATING,
+    mainstreamOnly = true,
+)
+
+/** Every row is hidden when it runs short: see [BrowseRowKind.LongRow] */
 private fun genreRows(
     target: BrowseTarget.Genre,
     base: TmdbDiscoverQuery,
     today: LocalDate,
 ): List<BrowseRowSpec> {
-    if (target.genre.fewVotes) return fewVotesGenreRows(base, today)
+    val genre = target.genre
     val movie = target.mediaType == TmdbMediaType.MOVIE
-    val fresh = base.copy(releasedAfter = today.minusYears(1), mainstreamOnly = true)
-    val popular = base.popular(mainstream = true)
-    // Older films have the Classics row, at the end
-    val top = base.copy(sort = TmdbSort.RATING, minVotes = TOP_MIN_VOTES, releasedAfter = TOP_SINCE, mainstreamOnly = true)
-    val classics =
-        base.copy(releasedBefore = CLASSICS_BEFORE, minVotes = if (movie) CLASSICS_MIN_VOTES_MOVIE else CLASSICS_MIN_VOTES_TV)
-    return buildList {
-        // What is new, what everyone watches, then the kinds of the genre; the best and the oldest last
-        add(row(R.string.browse_new, fresh))
-        add(row(R.string.discover_popular, popular, exclude = listOf(fresh)))
-        genreThemes(target.genre, target.mediaType).forEach { add(row(it.titleRes, it.query)) }
-        add(
-            BrowseRowSpec(
-                BrowseRowKind.Query(top, exclude = listOf(fresh, popular), onePerSaga = true),
-                ResStringProvider(R.string.discover_top_rated),
-            ),
-        )
-        add(row(R.string.browse_classics, classics))
-        if (movie) {
-            relatedStudios(target.genre).forEach { studio ->
-                add(row(StringStringProvider(studio.displayName), base.copy(companyId = studio.companyId).popular()))
+    val popular = genrePopular(genre, base)
+    // TMDB's trending list does not say which titles are about superheroes: a genre made of keywords has no trends
+    val hasTrends = base.keywordIds.isEmpty() && base.companyIds.isEmpty()
+
+    fun row(
+        title: StringProvider,
+        query: TmdbDiscoverQuery,
+        group: RowGroup,
+        dedupe: RowDedupe,
+        onePerSaga: Boolean = false,
+    ) = BrowseRowSpec(BrowseRowKind.LongRow(query, dedupe, onePerSaga = onePerSaga), title, group = group)
+
+    val highlights =
+        buildList {
+            add(
+                BrowseRowSpec(
+                    BrowseRowKind.LongRow(popular, RowDedupe.HIGHLIGHT, trendingIn = genre.takeIf { hasTrends }),
+                    ResStringProvider(if (hasTrends) R.string.browse_trending else R.string.discover_popular),
+                    group = RowGroup.HIGHLIGHTS,
+                ),
+            )
+            add(
+                BrowseRowSpec(
+                    BrowseRowKind.LongRow(
+                        base.copy(
+                            releasedAfter = today.minusYears(1),
+                            minVotes = if (genre.fewVotes) KEYWORD_GENRE_FEW_VOTES else if (movie) NEW_MIN_VOTES else NEW_MIN_VOTES_TV,
+                            mainstreamOnly = true,
+                        ),
+                        RowDedupe.HIGHLIGHT,
+                        fallbackVotes = if (genre.fewVotes) KEYWORD_GENRE_FEW_VOTES else if (movie) NEW_MIN_VOTES_TV else LOWEST_VOTES,
+                    ),
+                    ResStringProvider(R.string.browse_new),
+                    group = RowGroup.HIGHLIGHTS,
+                ),
+            )
+            add(
+                row(
+                    ResStringProvider(R.string.discover_top_rated),
+                    // Older films have the Classics row, at the end
+                    base.copy(
+                        sort = TmdbSort.RATING,
+                        minVotes = if (genre.fewVotes) KEYWORD_GENRE_TOP_MIN_VOTES else TOP_MIN_VOTES,
+                        releasedAfter = TOP_SINCE.takeUnless { genre.fewVotes },
+                        mainstreamOnly = true,
+                    ),
+                    RowGroup.HIGHLIGHTS,
+                    RowDedupe.HIGHLIGHT,
+                    onePerSaga = true,
+                ),
+            )
+        }
+    val themes =
+        genreThemes(genre, target.mediaType).map {
+            val title = ResStringProvider(it.titleRes)
+            if (it.query.originCountry != null) {
+                row(title, it.query, RowGroup.COUNTRIES, RowDedupe.NONE)
+            } else {
+                row(title, it.query, RowGroup.THEMES, RowDedupe.THEME)
             }
         }
-    }
+    val extra = genreExtraRows(genre, popular).map { row(it.title, it.query, it.group, it.dedupe) }
+    val frenchStandUp =
+        row(
+            ResStringProvider(R.string.theme_french_stand_up),
+            base.copy(originalLanguages = listOf("fr"), minVotes = KEYWORD_GENRE_FEW_VOTES),
+            RowGroup.COUNTRIES,
+            RowDedupe.NONE,
+        ).takeIf { genre.fewVotes }
+    val studios =
+        if (movie) {
+            relatedStudios(genre).map { studio ->
+                row(
+                    StringStringProvider(studio.displayName),
+                    base.copy(companyId = studio.companyId).popular(),
+                    RowGroup.STUDIOS,
+                    RowDedupe.NONE,
+                )
+            }
+        } else {
+            emptyList()
+        }
+    val decades =
+        DECADES.map { (title, first) ->
+            val from = LocalDate.of(first, 1, 1)
+            row(
+                ResStringProvider(title),
+                popular.copy(releasedAfter = from, releasedBefore = from.plusYears(DECADE).minusDays(1)),
+                RowGroup.DECADES,
+                RowDedupe.AFTER_HIGHLIGHTS,
+            )
+        } +
+            row(
+                ResStringProvider(R.string.browse_classics),
+                base.copy(
+                    releasedBefore = CLASSICS_BEFORE,
+                    minVotes = if (movie) CLASSICS_MIN_VOTES_MOVIE else CLASSICS_MIN_VOTES_TV,
+                ),
+                RowGroup.DECADES,
+                RowDedupe.AFTER_HIGHLIGHTS,
+            )
+    // Stable sort: the order above within each part of the page
+    return (highlights + themes + listOfNotNull(frenchStandUp) + studios + extra + decades).sortedBy { it.group }
 }
 
-/**
- * Stand-up: shows collect few votes, French ones fewer still
- */
-private fun fewVotesGenreRows(
-    base: TmdbDiscoverQuery,
-    today: LocalDate,
-): List<BrowseRowSpec> {
-    val popular = base.copy(minVotes = KEYWORD_GENRE_POPULAR_MIN_VOTES)
-    return listOf(
-        row(R.string.browse_new, base.copy(releasedAfter = today.minusYears(1), minVotes = KEYWORD_GENRE_FEW_VOTES)),
-        row(R.string.discover_popular, popular),
-        row(R.string.theme_french_stand_up, base.copy(originalLanguages = listOf("fr"), minVotes = KEYWORD_GENRE_FEW_VOTES)),
-        row(
-            R.string.discover_top_rated,
-            base.copy(sort = TmdbSort.RATING, minVotes = KEYWORD_GENRE_TOP_MIN_VOTES),
-            exclude = listOf(popular),
-        ),
+private const val NEW_MIN_VOTES = 200
+private const val NEW_MIN_VOTES_TV = 50
+private const val GENRE_POPULAR_MIN_VOTES_TV = 80
+private const val DECADE = 10L
+private val DECADES =
+    listOf(
+        R.string.browse_decade_2020 to 2020,
+        R.string.browse_decade_2010 to 2010,
+        R.string.browse_decade_2000 to 2000,
+        R.string.browse_decade_1990 to 1990,
     )
-}
 
 private const val KEYWORD_GENRE_FEW_VOTES = 5
 private const val KEYWORD_GENRE_POPULAR_MIN_VOTES = 30

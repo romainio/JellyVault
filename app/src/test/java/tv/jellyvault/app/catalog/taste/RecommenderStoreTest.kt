@@ -47,6 +47,7 @@ class RecommenderStoreTest {
         }
 
     init {
+        coEvery { catalog.available(any()) } answers { firstArg() }
         coEvery { catalog.cards(any()) } answers { firstArg<List<TmdbItem>>().map { MediaCard.Remote(it) } }
         coEvery { tmdb.recommendations(movie, 1) } returns listOf(item(10), item(11))
     }

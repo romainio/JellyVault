@@ -12,19 +12,17 @@ import tv.jellyvault.app.ui.util.ResStringProvider
 import tv.jellyvault.app.ui.util.StringProvider
 
 /**
- * The catalog rows of the default JellyVault home page, empty if TMDB is not configured. With a Trakt key, Trakt's
- * trending movies follow TMDB's. A home the user saved is never changed: they add the Trakt rows from the row editor.
+ * The catalog rows of the default JellyVault home page, empty if TMDB is not configured. The trending rows mix in Trakt's
+ * list by themselves when there is a key; its own rows are in the row editor.
  */
 fun defaultCatalogRows(
     isConfigured: Boolean,
-    traktEnabled: Boolean = false,
 ): List<HomeRowConfig> =
     if (!isConfigured) {
         emptyList()
     } else {
-        listOfNotNull(
+        listOf(
             HomeRowConfig.TmdbTrending(TmdbMediaType.MOVIE),
-            HomeRowConfig.TraktList(TraktListKind.TRENDING, TmdbMediaType.MOVIE).takeIf { traktEnabled },
             HomeRowConfig.TmdbTrending(TmdbMediaType.TV),
         ) + personalRows() + HomeRowConfig.TmdbWatchlist() + HomeRowConfig.TmdbShelves()
     }

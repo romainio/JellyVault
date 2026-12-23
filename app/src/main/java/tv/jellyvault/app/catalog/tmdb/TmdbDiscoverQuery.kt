@@ -42,7 +42,9 @@ data class TmdbDiscoverQuery(
     val andGenreIds: List<Int> = emptyList(),
     /** TMDB keywords, any of them ("or") */
     val keywordIds: List<Int> = emptyList(),
-    /** ISO 3166-1 country the title comes from, e.g. "FR" */
+    /** TMDB keywords that must ALL match ("and"); used when [keywordIds] is empty */
+    val allKeywordIds: List<Int> = emptyList(),
+    /** ISO 3166-1 country the title comes from, e.g. "FR", or any of several: "SE|DK|NO" */
     val originCountry: String? = null,
     /** Any of these genres ("or"); used when [genreId] is null */
     val anyGenreIds: List<Int> = emptyList(),
@@ -52,6 +54,8 @@ data class TmdbDiscoverQuery(
     val withoutGenreIds: List<Int> = emptyList(),
     /** None of these TMDB keywords */
     val withoutKeywordIds: List<Int> = emptyList(),
+    /** None of these studios */
+    val withoutCompanyIds: List<Int> = emptyList(),
     /** ISO 639-1 original languages, any of them ("or"), e.g. French and English titles only */
     val originalLanguages: List<String> = emptyList(),
     /** TMDB person in the crew, e.g. the director (movies only) */
@@ -65,8 +69,10 @@ data class TmdbDiscoverQuery(
                 ?: anyGenreIds.takeIf { it.isNotEmpty() }?.let { put("with_genres", it.joinToString("|")) }
             tvType?.let { put("with_type", it.toString()) }
             keywordIds.takeIf { it.isNotEmpty() }?.let { put("with_keywords", it.joinToString("|")) }
+                ?: allKeywordIds.takeIf { it.isNotEmpty() }?.let { put("with_keywords", it.joinToString(",")) }
             withoutGenreIds.takeIf { it.isNotEmpty() }?.let { put("without_genres", it.joinToString(",")) }
             withoutKeywordIds.takeIf { it.isNotEmpty() }?.let { put("without_keywords", it.joinToString(",")) }
+            withoutCompanyIds.takeIf { it.isNotEmpty() }?.let { put("without_companies", it.joinToString(",")) }
             originalLanguages.takeIf { it.isNotEmpty() }?.let { put("with_original_language", it.joinToString("|")) }
             crewId?.let { put("with_crew", it.toString()) }
             usCertification?.let {

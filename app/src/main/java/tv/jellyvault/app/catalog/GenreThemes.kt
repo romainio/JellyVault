@@ -156,7 +156,9 @@ fun genreThemes(
     if (genre.companyIds.isNotEmpty() || genre.keywordIds.isNotEmpty()) return emptyList()
     val id = (if (type == TmdbMediaType.MOVIE) genre.movieGenreId else genre.tvGenreId) ?: return emptyList()
     val movie = type == TmdbMediaType.MOVIE
-    val without = if (genre == CatalogGenre.ANIMATION || genre == CatalogGenre.FAMILY) emptyList() else NO_CARTOONS
+    val without =
+        ((if (genre == CatalogGenre.ANIMATION || genre == CatalogGenre.FAMILY) emptyList() else NO_CARTOONS) + excludedGenres(genre, type))
+            .distinct()
 
     fun kw(
         title: Int,

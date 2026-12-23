@@ -53,6 +53,7 @@ class RecommenderTest {
     ) = TasteSeed(TmdbKey(movie, id), "Seed$id", weight)
 
     init {
+        coEvery { catalog.available(any()) } answers { firstArg() }
         coEvery { catalog.cards(any()) } answers { firstArg<List<TmdbItem>>().map { MediaCard.Remote(it) } }
     }
 
@@ -150,9 +151,8 @@ class RecommenderTest {
     private fun profile(
         collection: Int? = null,
         makers: List<Int> = emptyList(),
-        similar: List<TmdbItem> = emptyList(),
         keywords: List<Int> = emptyList(),
-    ) = TmdbSeedProfile(listOf(28, 53), keywords, collection, makers, similar)
+    ) = TmdbSeedProfile(listOf(28, 53), keywords, collection, makers)
 
     @Test
     fun a_seed_whose_first_page_is_mostly_watched_still_fills_its_row() =
@@ -161,13 +161,13 @@ class RecommenderTest {
             history = TasteHistory(listOf(seed(1)), (10..25).map { TmdbKey(movie, it) }.toSet())
             coEvery { tmdb.recommendations(movie, 1) } returns (10..29).map { item(it) }
             coEvery { tmdb.recommendations(movie, 1, 2) } returns (30..34).map { item(it) }
-            coEvery { tmdb.seedProfile(movie, 1) } returns profile(similar = (40..43).map { item(it) }, keywords = listOf(9999))
+            coEvery { tmdb.seedProfile(movie, 1) } returns profile(keywords = listOf(9999))
             coEvery { tmdb.discover(any<TmdbDiscoverQuery>(), any()) } returns TmdbResultPage((50..70).map { item(it) }, 1, 1)
             val row = recommender.because(movie).single()
             assertEquals(Recommender.BECAUSE_ROW_SIZE, row.cards.size)
-            // Recommendations first (page 1 then page 2), similar titles next, the search last
+            // Recommendations first (page 1 then page 2), the search last
             assertEquals(
-                (26..29) + (30..34) + (40..43) + (50..56),
+                (26..29) + (30..34) + (50..60),
                 row.cards.map { it.tmdb!!.tmdbId },
             )
             // The keyword search was enough: the genre-only search is never asked
@@ -179,7 +179,7 @@ class RecommenderTest {
         runTest {
             history = TasteHistory(listOf(seed(1)), emptySet())
             coEvery { tmdb.recommendations(movie, 1) } returns (10..39).map { item(it) }
-            coEvery { tmdb.seedProfile(movie, 1) } returns profile(similar = (40..43).map { item(it) })
+            coEvery { tmdb.seedProfile(movie, 1) } returns profile()
             assertEquals(
                 (10..29).toList(),
                 recommender
@@ -283,5 +283,14 @@ class RecommenderTest {
             assertEquals(listOf(10), recommender.forYou(movie).map { it.tmdb?.tmdbId })
             tasteVersion = 1
             assertTrue(recommender.forYou(movie).isEmpty())
+        }
+
+    @Test
+    fun titles_not_out_at_home_are_never_recommended() =
+        runTest {
+            history = TasteHistory(listOf(seed(1)), emptySet())
+            coEvery { tmdb.recommendations(movie, 1) } returns listOf(item(10), item(11))
+            coEvery { catalog.available(any()) } answers { firstArg<List<TmdbItem>>().filter { it.tmdbId != 10 } }
+            assertEquals(listOf(11), recommender.forYou(movie).map { it.tmdb?.tmdbId })
         }
 }

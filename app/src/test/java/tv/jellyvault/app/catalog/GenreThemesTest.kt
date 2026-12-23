@@ -70,12 +70,10 @@ class GenreThemesTest {
     }
 
     @Test
-    fun genre_page_shows_themes_after_new_and_popular() {
+    fun genre_page_opens_its_themes_with_the_first_ones_listed() {
         val rows = browseRows(BrowseTarget.Genre(CatalogGenre.COMEDY, TmdbMediaType.MOVIE), java.time.LocalDate.of(2026, 9, 27))
-        val themeCount = genreThemes(CatalogGenre.COMEDY, TmdbMediaType.MOVIE).size
-        assertTrue(themeCount > 0)
-        val queries = rows.map { (it.kind as BrowseRowKind.Query).query }
-        assertEquals(genreThemes(CatalogGenre.COMEDY, TmdbMediaType.MOVIE).map { it.query }, queries.subList(2, 2 + themeCount))
+        val first = rows.first { it.group == RowGroup.THEMES }.kind as BrowseRowKind.LongRow
+        assertEquals(adultComedyQuery(), first.query)
     }
 
     @Test

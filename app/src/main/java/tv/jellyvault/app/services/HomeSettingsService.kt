@@ -351,7 +351,7 @@ class HomeSettingsService
                     ),
                 )
             val catalogRows =
-                defaultCatalogRows(catalogRepository.isConfigured, catalogRepository.traktEnabled)
+                defaultCatalogRows(catalogRepository.isConfigured)
                     .map { resolve(0, it) }
             val rowConfig =
                 defaultHomeOrder(continueWatchingRow, catalogRows, includedIds) { it.config }

@@ -40,7 +40,9 @@ import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest
 import timber.log.Timber
 import tv.jellyvault.app.R
 import tv.jellyvault.app.catalog.RecommendedTitles
+import tv.jellyvault.app.catalog.TmdbTitleExtras
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.withTmdbExtras
 import tv.jellyvault.app.data.ChosenStreams
 import tv.jellyvault.app.data.ExtrasItem
 import tv.jellyvault.app.data.ItemPlaybackRepository
@@ -229,9 +231,13 @@ class SeriesViewModel
                     }
                     if (state.value.similar.isEmpty()) {
                         viewModelScope.launchIO {
+                            // The TMDB details the recommendations need also fill in a missing summary or backdrop
+                            val tmdbDetails = recommendedTitles.details(TmdbMediaType.TV, series.data.providerIds)
+                            if (tmdbDetails != null) applyTmdbExtras(TmdbTitleExtras.of(tmdbDetails))
                             val similar =
-                                recommendedTitles
-                                    .forTitle(TmdbMediaType.TV, series.data.providerIds)
+                                tmdbDetails
+                                    ?.let { recommendedTitles.forDetails(it) }
+                                    .orEmpty()
                                     .ifEmpty {
                                         api.libraryApi
                                             .getSimilarItems(
@@ -271,6 +277,19 @@ class SeriesViewModel
                         Timber.e(ex, "Error refreshing after deleted item")
                     }.launchIn(viewModelScope)
             }
+        }
+
+        /** Summary and backdrop borrowed from TMDB, kept so a reload of the series keeps them */
+        @Volatile
+        private var tmdbExtras: TmdbTitleExtras? = null
+
+        private suspend fun applyTmdbExtras(extras: TmdbTitleExtras) {
+            tmdbExtras = extras
+            val series = state.value.series.successValue ?: return
+            val richer = series.withTmdbExtras(extras)
+            if (richer === series) return
+            _state.update { it.copy(series = DataLoadingState.Success(richer)) }
+            if (richer.backdropUrlOverride != series.backdropUrlOverride) backdropService.submit(richer)
         }
 
         fun onResumePage() {
@@ -537,6 +556,7 @@ class SeriesViewModel
                             .getItem(seriesId)
                             .content
                             .let(::BaseItem)
+                            .withTmdbExtras(tmdbExtras)
                     _state.update { it.copy(series = DataLoadingState.Success(series)) }
                     viewModelScope.launchIO {
                         val people = peopleFavorites.getPeopleFor(series)

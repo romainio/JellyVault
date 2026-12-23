@@ -72,21 +72,20 @@ class RecommendationRankerTest {
     }
 
     @Test
-    fun because_candidates_put_recommendations_first_then_similar_then_the_search() {
+    fun because_candidates_put_recommendations_first_then_the_search() {
         val s = seed(100)
         val merged =
             mergeBecauseCandidates(
                 s,
                 listOf(
                     BecauseSource.RECOMMENDED to listOf(item(1), item(2), item(3)),
-                    BecauseSource.SIMILAR to listOf(item(10), item(3), item(11)),
-                    BecauseSource.DISCOVER to listOf(item(20), item(10), item(1)),
+                    BecauseSource.DISCOVER to listOf(item(3), item(20), item(10)),
                 ),
                 exclude = emptySet(),
                 limit = 20,
             )
-        // 3 is also similar: it passes 2. 10 is similar and found by the search, yet stays behind every recommendation
-        assertEquals(listOf(1, 3, 2, 10, 11, 20), merged.map { it.tmdbId })
+        // Found by the search too, 3 gains but stays with the recommendations; the rest of the search comes after them
+        assertEquals(listOf(1, 2, 3, 20, 10), merged.map { it.tmdbId })
     }
 
     @Test
@@ -97,7 +96,7 @@ class RecommendationRankerTest {
                 s,
                 listOf(
                     BecauseSource.RECOMMENDED to listOf(item(1), item(100), item(2, rating = 5.0), item(3, votes = 20)),
-                    BecauseSource.SIMILAR to (10..40).map { item(it) },
+                    BecauseSource.DISCOVER to (10..40).map { item(it) },
                 ),
                 exclude = setOf(TmdbKey(TmdbMediaType.MOVIE, 1)),
                 limit = 12,
@@ -110,7 +109,7 @@ class RecommendationRankerTest {
         fun profile(
             collection: Int?,
             vararg makers: Int,
-        ) = TmdbSeedProfile(emptyList(), emptyList(), collection, makers.toList(), emptyList())
+        ) = TmdbSeedProfile(emptyList(), emptyList(), collection, makers.toList())
         assertTrue(sameSagaOrMaker(profile(263, 1), profile(263, 2)))
         assertTrue(sameSagaOrMaker(profile(null, 525), profile(9, 7, 525)))
         assertFalse(sameSagaOrMaker(profile(null, 525), profile(null, 7467)))
@@ -119,7 +118,7 @@ class RecommendationRankerTest {
 
     @Test
     fun the_search_follows_the_seeds_genres_and_telling_keywords() {
-        val profile = TmdbSeedProfile(listOf(10752, 18, 36), listOf(179431, 1956, 9663, 4458), null, emptyList(), emptyList())
+        val profile = TmdbSeedProfile(listOf(10752, 18, 36), listOf(179431, 1956, 9663, 4458), null, emptyList())
         val (byKeyword, byGenres) = becauseDiscoverQueries(TmdbMediaType.MOVIE, profile)
         assertEquals(10752, byKeyword.genreId)
         // After-credits scenes and "sequel" say nothing about the story

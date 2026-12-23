@@ -2,6 +2,7 @@ package tv.jellyvault.app.catalog.tmdb
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 
 data class TmdbSeason(
     val number: Int,
@@ -117,11 +118,17 @@ internal data class TmdbRawCreator(
 internal data class TmdbRawImage(
     @SerialName("file_path") val filePath: String,
     @SerialName("iso_639_1") val language: String? = null,
+    val width: Int = 0,
+    val height: Int = 0,
+    @SerialName("vote_average") val voteAverage: Double = 0.0,
+    @SerialName("vote_count") val voteCount: Int = 0,
 )
 
 @Serializable
 internal data class TmdbRawImages(
     val logos: List<TmdbRawImage> = emptyList(),
+    /** Only the languages asked for come back (the interface language, English and "null", i.e. no text) */
+    val backdrops: List<TmdbRawImage> = emptyList(),
 )
 
 @Serializable
@@ -141,7 +148,21 @@ internal data class TmdbRawSeason(
 @Serializable
 internal data class TmdbRawReleaseDate(
     val certification: String? = null,
+    /** 1 premiere, 2 and 3 cinemas, 4 digital, 5 disc, 6 TV */
+    val type: Int? = null,
+    /** "2026-10-01T00:00:00.000Z" */
+    @SerialName("release_date") val date: String? = null,
 )
+
+private val HOME_RELEASE_TYPES = 4..6
+
+/** The first digital, disc or TV release in any country, null when TMDB knows none */
+internal fun TmdbRawReleaseDates.firstHomeRelease(): LocalDate? =
+    results
+        .flatMap { it.releaseDates }
+        .filter { it.type in HOME_RELEASE_TYPES }
+        .mapNotNull { release -> release.date?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() } }
+        .minOrNull()
 
 @Serializable
 internal data class TmdbRawReleaseCountry(
@@ -208,7 +229,7 @@ internal data class TmdbRawDetails(
                 name = name,
                 overview = overview,
                 posterPath = posterPath,
-                backdropPath = backdropPath,
+                backdropPath = pickBackdropPath(backdropPath, images.backdrops),
                 releaseDate = releaseDate,
                 firstAirDate = firstAirDate,
                 voteAverage = voteAverage,
@@ -291,6 +312,40 @@ internal fun pickLogoPath(
 ): String? =
     languages.firstNotNullOfOrNull { lang -> logos.firstOrNull { it.language == lang }?.filePath }
         ?: logos.firstOrNull { it.language == null }?.filePath
+
+/**
+ * The backdrop of the title page. TMDB's own pick is kept when it has no text and fills a 1080p screen, which is the
+ * case for most titles: about one in ten (older or less known titles) defaults to a 1280-1870 px picture, stretched
+ * and soft full screen, while a sharper picture without text exists. Then the best voted picture without text at
+ * least [FULL_HD_WIDTH] wide is taken instead (the title's logo is drawn over it: a picture with its own title text
+ * would show it twice), else the widest picture without text when it is wider than TMDB's pick.
+ */
+internal fun pickBackdropPath(
+    default: String?,
+    backdrops: List<TmdbRawImage>,
+): String? {
+    val textless = backdrops.filter { it.language == null && it.width > 0 }
+    val current = backdrops.firstOrNull { it.filePath == default }
+    // Not in the list (images not asked for, or filtered out by language): nothing to compare it with
+    if (default != null && current == null && textless.isEmpty()) return default
+    if (current != null && current.language == null && current.width >= FULL_HD_WIDTH) return default
+    val best =
+        textless
+            .filter { it.width >= FULL_HD_WIDTH }
+            .maxWithOrNull(compareBy<TmdbRawImage>({ it.voteAverage }, { it.voteCount }, { it.width }))
+    if (best != null) return best.filePath
+    val widest = textless.maxByOrNull { it.width }
+    return when {
+        widest == null -> default
+        current == null && default != null -> default
+        current == null -> widest.filePath
+        current.language != null || widest.width > current.width -> widest.filePath
+        else -> default
+    }
+}
+
+/** Width of a 1080p screen, the size a full-screen backdrop is drawn at */
+internal const val FULL_HD_WIDTH = 1920
 
 internal fun pickCertification(
     mediaType: TmdbMediaType,

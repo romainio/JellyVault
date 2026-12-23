@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -254,9 +255,15 @@ object BackdropGeometry {
  * Darkens the app backdrop while this page shows [level] (0 = as is). Cleared when the page leaves
  */
 @Composable
-fun DimBackdrop(
+fun DimBackdrop(level: Float) {
+    // The backdrop service is not there in previews and tests: title pages draw there without it
+    if (!LocalInspectionMode.current) DimBackdrop(level, hiltViewModel())
+}
+
+@Composable
+private fun DimBackdrop(
     level: Float,
-    viewModel: ApplicationContentViewModel = hiltViewModel(),
+    viewModel: ApplicationContentViewModel,
 ) {
     val service = viewModel.backdropService
     val owner = remember { Any() }

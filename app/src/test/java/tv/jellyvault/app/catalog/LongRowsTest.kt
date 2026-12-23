@@ -1,10 +1,10 @@
 package tv.jellyvault.app.catalog
 
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.jellyvault.app.catalog.library.LibraryIndex
 import tv.jellyvault.app.catalog.library.LibraryItemSource
@@ -32,36 +32,26 @@ class LongRowsTest {
         id: Int,
         type: TmdbMediaType = TmdbMediaType.MOVIE,
         language: String = "en",
-    ) = TmdbItem(id, type, "T$id", null, "/p.jpg", null, null, 7.0, emptyList(), language, 1000, 10.0)
+    ) = TmdbItem(id, type, "T$id", null, "/p.jpg", null, "2020-01-01", 7.0, emptyList(), language, 1000, 10.0)
 
     @Test
-    fun trending_always_reads_two_pages_for_about_forty_titles() =
+    fun trending_reads_three_pages_and_keeps_forty_titles() =
         runTest {
             coEvery { tmdb.trending(TmdbMediaType.MOVIE) } returns (1..20).map { item(it) }
             coEvery { tmdb.trending(TmdbMediaType.MOVIE, 2) } returns (20..40).map { item(it) }
+            coEvery { tmdb.trending(TmdbMediaType.MOVIE, 3) } returns (41..60).map { item(it) }
             assertEquals((1..40).toList(), repo.trendingRow(TmdbMediaType.MOVIE).map { it.tmdb!!.tmdbId })
         }
 
     @Test
-    fun series_trending_starts_with_the_numbered_top_ten_then_trending_without_duplicates() =
+    fun series_trending_no_longer_opens_with_the_netflix_top_ten() =
         runTest {
-            coEvery { top10.titles() } returns listOf("Alpha", "Beta")
-            coEvery { tmdb.search("Alpha", any()) } returns TmdbResultPage(listOf(item(7, TmdbMediaType.TV)), 1, 1)
-            coEvery { tmdb.search("Beta", any()) } returns TmdbResultPage(listOf(item(8, TmdbMediaType.TV)), 1, 1)
-            coEvery { tmdb.trending(TmdbMediaType.TV) } returns listOf(item(8, TmdbMediaType.TV), item(9, TmdbMediaType.TV))
-            coEvery { tmdb.trending(TmdbMediaType.TV, 2) } returns listOf(item(10, TmdbMediaType.TV))
-            val titles = repo.trendingRow(TmdbMediaType.TV).map { it.tmdb!!.title }
-            assertEquals(listOf("T7", "T8", "T9", "T10"), titles)
-            assertTrue(titles.none { it.contains("Netflix", ignoreCase = true) })
-        }
-
-    @Test
-    fun series_trending_survives_a_failing_top_ten() =
-        runTest {
-            coEvery { top10.titles() } throws IllegalStateException("down")
+            coEvery { top10.titles() } returns listOf("Alpha")
             coEvery { tmdb.trending(TmdbMediaType.TV) } returns listOf(item(9, TmdbMediaType.TV))
-            coEvery { tmdb.trending(TmdbMediaType.TV, 2) } returns emptyList()
-            assertEquals(listOf(9), repo.trendingRow(TmdbMediaType.TV).map { it.tmdb!!.tmdbId })
+            coEvery { tmdb.trending(TmdbMediaType.TV, 2) } returns listOf(item(10, TmdbMediaType.TV))
+            coEvery { tmdb.trending(TmdbMediaType.TV, 3) } throws TmdbException("down")
+            assertEquals(listOf(9, 10), repo.trendingRow(TmdbMediaType.TV).map { it.tmdb!!.tmdbId })
+            coVerify(exactly = 0) { top10.titles() }
         }
 
     @Test

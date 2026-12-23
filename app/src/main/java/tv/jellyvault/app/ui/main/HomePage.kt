@@ -807,18 +807,19 @@ fun HomePageHeader(
                     maxLines = 1,
                 )
             }
+            // Three lines on the home page, two under an episode name: the header keeps its height, the rows never move
+            val overviewLines = if (overviewTwoLines) 2 else HOME_OVERVIEW_LINES
             val overviewModifier =
                 Modifier
                     .padding(0.dp)
-                    .height(headerOverviewHeight(true))
+                    .height(headerOverviewHeight(overviewLines))
                     .width(440.dp)
             if (overview.isNotNullOrBlank()) {
                 Text(
                     text = overview,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    // Two lines on the home page: the picture keeps room to breathe
-                    maxLines = 2,
+                    maxLines = overviewLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier = overviewModifier,
                 )
@@ -868,10 +869,13 @@ fun TopNumber(
     )
 }
 
+/** Lines of the summary in the home header (episodes keep two, under their episode name) */
+const val HOME_OVERVIEW_LINES = 3
+
 /**
- * Height of the header overview box: 2 or 4 lines of bodyMedium (21 sp line height)
+ * Height of the header overview box: [lines] lines of bodyMedium (21 sp line height) and 2 dp for the descenders
  */
-fun headerOverviewHeight(twoLines: Boolean): Dp = if (twoLines) 44.dp else 84.dp
+fun headerOverviewHeight(lines: Int): Dp = 21.dp * lines + 2.dp
 
 @Composable
 fun HomePageCardContent(

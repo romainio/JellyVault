@@ -25,7 +25,12 @@ class MainstreamTest {
         assertFalse(item("ko", votes = 120, popularity = 30.0).isMainstream())
         assertFalse(item("es", votes = 400, popularity = 60.0).isMainstream())
         assertTrue(item("ko", votes = 6000).isMainstream())
-        assertTrue(item("es", votes = 50, popularity = 400.0).isMainstream())
+        assertTrue(item("es", votes = 300, popularity = 400.0).isMainstream())
+        // A daily soap: very popular in one country, voted by nobody
+        assertFalse(item("tr", votes = 50, popularity = 400.0).isMainstream())
+        // Also trending on Trakt: known beyond its country, if enough people voted
+        assertTrue(item("ko", votes = 400, popularity = 60.0).isMainstream(trendingElsewhere = true))
+        assertFalse(item("zh", votes = 40, popularity = 60.0).isMainstream(trendingElsewhere = true))
     }
 
     @Test

@@ -19,14 +19,16 @@ class LazyRowLoader(
     }
 
     /**
+     * @param from the first row on the page: the ones before it are not shown, so not loaded
      * @return the rows to start loading now, never one already requested
      */
     fun next(
         lastVisible: Int,
         total: Int,
+        from: Int = 0,
     ): List<Int> {
-        val last = minOf(total - 1, maxOf(initial - 1, lastVisible + ahead))
-        return (0..last).filter { requested.add(it) }
+        val last = minOf(total - 1, maxOf(from + initial - 1, lastVisible + ahead))
+        return (from..last).filter { requested.add(it) }
     }
 
     companion object {

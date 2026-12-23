@@ -14,9 +14,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -32,18 +34,24 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import kotlinx.coroutines.launch
 import tv.jellyvault.app.R
 import tv.jellyvault.app.catalog.BrowseTarget
+import tv.jellyvault.app.catalog.browseRow
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import tv.jellyvault.app.preferences.UserPreferences
 import tv.jellyvault.app.ui.cards.GridCard
 import tv.jellyvault.app.ui.components.HeaderUtils
+import tv.jellyvault.app.ui.components.TabDetails
+import tv.jellyvault.app.ui.components.TabRow
+import tv.jellyvault.app.ui.data.RowColumn
 import tv.jellyvault.app.ui.main.HomePageContent
 import tv.jellyvault.app.ui.main.HomePageHeader
 import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.rememberPosition
 import tv.jellyvault.app.ui.theme.jv.JvShapes
 import tv.jellyvault.app.ui.tryRequestFocus
+import java.time.LocalDate
 
 private const val GRID_COLUMNS = 6
 
@@ -85,15 +93,19 @@ fun TmdbBrowsePage(
     val allTitle = stringResource(R.string.browse_all_titles)
     val pageTitle = target.title()
     // Focused grid card (-1: focus is in the rows), kept across Back so focus returns to it
-    var gridFocus by rememberSaveable { mutableIntStateOf(-1) }
+    // "See more" of a row: a grid without rows, which takes focus at once
+    val gridOnly = target is BrowseTarget.GenreRow
+    var gridFocus by rememberSaveable { mutableIntStateOf(if (gridOnly) 0 else -1) }
     val restoreIndex = remember { gridFocus }
     val restoreRequester = remember { FocusRequester() }
     if (restoreIndex >= 0) {
-        val ready = gridItems.size > restoreIndex && rows.isNotEmpty()
+        val ready = gridItems.size > restoreIndex && (gridOnly || rows.isNotEmpty())
         LaunchedEffect(ready) {
             if (ready) {
                 // Rows, then the grid title, then one item per grid line
-                listState.scrollToItem(rows.size + 1 + restoreIndex / GRID_COLUMNS)
+                val line = restoreIndex / GRID_COLUMNS
+                // The first line keeps the grid title in view
+                listState.scrollToItem(if (gridOnly && line == 0) 0 else rows.size + 1 + line)
                 restoreRequester.tryRequestFocus()
                 // The rows set their own backdrop first: put back the one of the restored card
                 viewModel.updateBackdrop(gridItems[restoreIndex])
@@ -103,6 +115,10 @@ fun TmdbBrowsePage(
     val cardWidthPx = with(LocalDensity.current) { GRID_CARD_WIDTH.roundToPx() }
     // Not on every recomposition (each D-pad press): new line lists would recompose every visible grid line
     val gridLines = remember(gridItems) { gridItems.chunked(GRID_COLUMNS) }
+    val groups by viewModel.groups.collectAsState()
+    val selectedGroup by viewModel.selectedGroup.collectAsState()
+    val groupTabs = remember(groups) { groups.map { TabDetails(it.titleRes) } }
+    val scope = rememberCoroutineScope()
     val showLogo = preferences.appPreferences.interfacePreferences.showLogos
     HomePageContent(
         rowsToScreenEdges = true,
@@ -115,12 +131,29 @@ fun TmdbBrowsePage(
         takeFocus = restoreIndex < 0,
         headerComposable = { focusedItem ->
             Column {
-                Text(
-                    text = pageTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = HeaderUtils.startPadding, top = 16.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    modifier = Modifier.padding(start = HeaderUtils.startPadding, top = if (groupTabs.size > 1) 8.dp else 16.dp),
+                ) {
+                    Text(
+                        text = pageTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    // Shortcuts to the parts of a long genre page
+                    if (groupTabs.size > 1) {
+                        TabRow(
+                            selectedTabIndex = groups.indexOf(selectedGroup),
+                            tabs = groupTabs,
+                            onClick = { index ->
+                                viewModel.showGroup(groups[index])
+                                position = RowColumn(0, 0)
+                                scope.launch { listState.scrollToItem(0) }
+                            },
+                        )
+                    }
+                }
                 HomePageHeader(
                     item = gridItems.getOrNull(gridFocus) ?: focusedItem,
                     showLogo = showLogo,
@@ -135,7 +168,8 @@ fun TmdbBrowsePage(
         // While a grid card has focus, the rows must not put their own backdrop back
         onUpdateBackdrop = { if (gridFocus < 0) viewModel.updateBackdrop(it) },
         showLogo = showLogo,
-        showViewMore = false,
+        showViewMore = true,
+        onClickViewMore = { row, _ -> viewModel.openRow(row.row) },
         onRetry = viewModel::retry,
         listState = listState,
         modifier = modifier,
@@ -146,7 +180,7 @@ fun TmdbBrowsePage(
                 {
                     item(key = "grid_title") {
                         Text(
-                            text = "$allTitle · $pageTitle",
+                            text = if (gridOnly) allTitle else "$allTitle · $pageTitle",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp),
@@ -220,6 +254,11 @@ private fun BrowseTarget.title(): String =
                 if (mediaType == TmdbMediaType.MOVIE) R.string.catalog_genre_movies_format else R.string.catalog_genre_series_format,
                 stringResource(genre.titleRes),
             )
+        }
+
+        is BrowseTarget.GenreRow -> {
+            val row = remember(this) { browseRow(this, LocalDate.now()) }
+            listOfNotNull(BrowseTarget.Genre(genre, mediaType).title(), row?.title?.getString()).joinToString(" · ")
         }
 
         is BrowseTarget.Studio -> {

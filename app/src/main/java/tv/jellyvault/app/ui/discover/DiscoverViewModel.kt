@@ -360,14 +360,8 @@ class DiscoverViewModel
                             ResStringProvider(if (movie) R.string.catalog_trending_movies else R.string.catalog_trending_series),
                         ),
                     )
-                    // Other audiences next to TMDB's trending: what Trakt users watch and wait for
+                    // What Trakt users watch is already mixed into the trending row; this is what they wait for
                     if (traktEnabled) {
-                        add(
-                            DiscoverRowSpec(
-                                DiscoverRowKind.Trakt(TraktListKind.TRENDING),
-                                ResStringProvider(R.string.discover_trakt_trending),
-                            ),
-                        )
                         add(
                             DiscoverRowSpec(
                                 DiscoverRowKind.Trakt(TraktListKind.ANTICIPATED),

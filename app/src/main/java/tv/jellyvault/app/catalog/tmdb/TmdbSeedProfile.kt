@@ -14,8 +14,6 @@ data class TmdbSeedProfile(
     val collectionId: Int?,
     /** Directors of a movie, creators of a series */
     val makerIds: List<Int>,
-    /** TMDB's similar titles (same genres and keywords), page 1 */
-    val similar: List<TmdbItem>,
 )
 
 @Serializable
@@ -39,7 +37,6 @@ internal data class TmdbRawSeedProfile(
     @SerialName("belongs_to_collection") val collection: TmdbRawNamed? = null,
     @SerialName("created_by") val createdBy: List<TmdbRawCreator> = emptyList(),
     val credits: TmdbRawCrewOnly = TmdbRawCrewOnly(),
-    val similar: TmdbPage = TmdbPage(),
 ) {
     fun toProfile(mediaType: TmdbMediaType) =
         TmdbSeedProfile(
@@ -55,6 +52,5 @@ internal data class TmdbRawSeedProfile(
                 } else {
                     createdBy.map { it.id }.filter { it > 0 }
                 },
-            similar = similar.results.mapNotNull { it.toItem(mediaType) },
         )
 }

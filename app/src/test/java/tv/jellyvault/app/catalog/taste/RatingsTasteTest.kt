@@ -164,4 +164,14 @@ class RatingsTasteTest {
         val history = played.withRatings(listOf(rated(10, 8.0), rated(11, 10.0), rated(12, 9.0)), movie)
         assertEquals(listOf(1, 11, 12, 10, 2), history.rowSeeds.map { it.key.tmdbId })
     }
+
+    @Test
+    fun a_title_played_but_disliked_is_no_seed_and_no_row() {
+        val played = (1..3).map { TasteSeed(TmdbKey(movie, it), "T$it", 1.0) }
+        val history = TasteHistory(played, emptySet(), recentPlays = 2).withRatings(listOf(rated(1, 4.0), rated(3, 5.0)), movie)
+        assertEquals(listOf(2), history.seeds.map { it.key.tmdbId })
+        assertEquals(listOf(2), history.rowSeeds.map { it.key.tmdbId })
+        assertEquals(1, history.recentPlays)
+        assertEquals(listOf(1, 3), history.negative.map { it.key.tmdbId })
+    }
 }

@@ -73,8 +73,10 @@ class JellyfinTasteSource
             val playedAt = HashMap<UUID, LocalDateTime?>()
             episodes.forEach { episode -> episode.seriesId?.let { playedAt.putIfAbsent(it, episode.userData?.lastPlayedDate) } }
             val played = seriesIds.mapNotNull { id -> seriesById[id]?.toPlayed(TmdbMediaType.TV)?.copy(playedAt = playedAt[id]) }
+            // Series finished long ago, past the latest episodes: never recommended again either
+            val finished = query(userId, BaseItemKind.SERIES, isPlayed = true).mapNotNull { it.toPlayed(TmdbMediaType.TV) }
             val favorites = query(userId, BaseItemKind.SERIES, isFavorite = true).mapNotNull { it.toPlayed(TmdbMediaType.TV) }
-            return build(played, favorites)
+            return build((played + finished).distinctBy { it.key }, favorites)
         }
 
         private fun build(
@@ -116,8 +118,9 @@ class JellyfinTasteSource
 
         companion object {
             const val MAX_SEEDS = MAX_TASTE_SEEDS
-            const val TITLE_LIMIT = 200
-            const val EPISODE_LIMIT = 300
+            /** High enough for a whole library: a title past the limit would be recommended again */
+            const val TITLE_LIMIT = 1000
+            const val EPISODE_LIMIT = 1000
 
             /** A title played in the last two weeks leads the "because you watched" rows */
             const val RECENT_PLAY_DAYS = 14L

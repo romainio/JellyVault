@@ -8,12 +8,14 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import timber.log.Timber
 import tv.jellyvault.app.catalog.CatalogFilter
 import tv.jellyvault.app.catalog.withinCatalogFilter
 import tv.jellyvault.app.services.hilt.StandardOkHttpClient
 import tv.jellyvault.app.util.JvDispatchers
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.time.LocalDate
 import java.util.Collections
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -167,19 +169,17 @@ class TmdbClient
 
         /**
          * What a "because you watched" row needs to know about its title, in one light request: its genres, keywords,
-         * saga and directors (creators for a series), plus TMDB's similar titles. No images, videos or cast.
+         * saga and directors (creators for a series). No images, videos or cast.
          */
         suspend fun seedProfile(
             mediaType: TmdbMediaType,
             tmdbId: Int,
         ): TmdbSeedProfile {
             // A series names its creators in the title itself; a movie's director is only in its credits
-            val append = if (mediaType == TmdbMediaType.MOVIE) "keywords,similar,credits" else "keywords,similar"
-            val profile =
-                cached("${mediaType.path}/$tmdbId", mapOf("append_to_response" to append)) { url, path ->
-                    getJsonKept<TmdbRawSeedProfile>(url, path).toProfile(mediaType)
-                }
-            return profile.copy(similar = profile.similar.withinCatalogFilter(filter()))
+            val append = if (mediaType == TmdbMediaType.MOVIE) "keywords,credits" else "keywords"
+            return cached("${mediaType.path}/$tmdbId", mapOf("append_to_response" to append)) { url, path ->
+                getJsonKept<TmdbRawSeedProfile>(url, path).toProfile(mediaType)
+            }
         }
 
         suspend fun details(
@@ -205,11 +205,27 @@ class TmdbClient
             detailsCache[key]?.let { (time, details) ->
                 if (now() - time < CACHE_TTL_MS) return details.withinFilter()
             }
-            val raw = getJson<TmdbRawDetails>(url, path)
+            val raw =
+                getJson<TmdbRawDetails>(url, path).let {
+                    // Many titles have no French summary on TMDB: the English one beats an empty header. One light
+                    // request, only for those titles and only on a title page (lists never ask for it per card)
+                    if (it.overview.isNullOrBlank() && lang.code != ENGLISH.code) it.copy(overview = englishOverview(path)) else it
+                }
             val details = raw.toDetails(mediaType, lang) ?: throw TmdbException("TMDB title $path has no title or poster")
             detailsCache[key] = now() to details
             return details.withinFilter()
         }
+
+        /** The English summary of the title at [path] ("movie/27205"), null when TMDB has none or fails */
+        private suspend fun englishOverview(path: String): String? =
+            try {
+                cached(path, language = ENGLISH) { url, p ->
+                    Optional(getJsonKept<TmdbRawTitle>(url, p).overview?.takeIf { it.isNotBlank() })
+                }.value
+            } catch (e: TmdbException) {
+                Timber.w(e, "No English overview for %s", path)
+                null
+            }
 
         private fun TmdbDetails.withinFilter(): TmdbDetails {
             val filter = filter()
@@ -257,6 +273,14 @@ class TmdbClient
                 Optional(getJsonKept<TmdbRawTitle>(url, path).toItem(mediaType))
             }.value
 
+        /**
+         * When a movie first came out for the home (digital, disc or TV), in any country; null when TMDB knows no such date
+         */
+        suspend fun homeRelease(movieId: Int): LocalDate? =
+            cached("movie/$movieId/release_dates") { url, path ->
+                Optional(getJsonKept<TmdbRawReleaseDates>(url, path).firstHomeRelease())
+            }.value
+
         /** [cached] keeps non-null values */
         private data class Optional<T>(
             val value: T?,
@@ -273,9 +297,10 @@ class TmdbClient
         private suspend fun <T : Any> cached(
             path: String,
             params: Map<String, String> = emptyMap(),
+            language: TmdbLanguage = language(),
             fetch: suspend (HttpUrl, String) -> T,
         ): T {
-            val url = buildUrl(path, params)
+            val url = buildUrl(path, params, language)
             val key = url.toString()
             brandCache[key]?.let { (time, value) ->
                 if (now() - time < CACHE_TTL_MS) return value as T
@@ -440,6 +465,9 @@ class TmdbClient
                 )
 
             const val BASE_URL = "https://api.themoviedb.org/3/"
+
+            /** Fallback language of the summaries */
+            private val ENGLISH = TmdbLanguage("en", "en-US")
             const val REGION = "FR"
             const val MIN_VOTE_AVERAGE = 5.0
             const val MIN_VOTE_COUNT = 200

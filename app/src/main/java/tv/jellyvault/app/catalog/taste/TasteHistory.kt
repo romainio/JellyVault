@@ -48,7 +48,7 @@ private const val RATING_SEED_SCALE = 1.5
 /**
  * Add the account's ratings to a Jellyfin history: titles rated 8 or more become seeds weighted by the rating,
  * titles rated 5 or less become negative seeds, and every rated title counts as watched. A title in both keeps its
- * heavier weight.
+ * heavier weight; one the user played but disliked is no longer a seed at all, nor the subject of a row.
  *
  * The order of [ratings] says nothing about taste: after a bulk IMDb import it is the import order, not when the
  * user rated. So equal ratings take turns instead, shuffled by [rotation] (e.g. [tv.jellyvault.app.catalog.shelves.ShelfPeriod.seed]):
@@ -69,8 +69,12 @@ fun TasteHistory.withRatings(
         inTurn.map { r ->
             TasteSeed(r.item.key, r.item.title, (r.rating - 7) / 3 * RATING_SEED_SCALE)
         }
+    val dislikedKeys = mine.filter { it.rating <= DISLIKED_MAX_RATING }.mapTo(HashSet()) { it.item.key }
+
+    fun List<TasteSeed>.notDisliked() = filter { it.key !in dislikedKeys }
+    val recent = rowSeeds.take(recentPlays).notDisliked()
     val merged =
-        (seeds + fromRatings)
+        (seeds.notDisliked() + fromRatings)
             .groupBy { it.key }
             .map { (_, same) -> same.maxBy { it.weight } }
             .sortedByDescending { it.weight }
@@ -84,7 +88,8 @@ fun TasteHistory.withRatings(
         watched = watched + mine.map { it.item.key },
         negative = disliked,
         liked = liked.map { it.item },
-        rowSeeds = (rowSeeds.take(recentPlays) + fromRatings + rowSeeds.drop(recentPlays)).distinctBy { it.key },
+        rowSeeds = (recent + fromRatings + rowSeeds.drop(recentPlays).notDisliked()).distinctBy { it.key },
+        recentPlays = recent.size,
     )
 }
 

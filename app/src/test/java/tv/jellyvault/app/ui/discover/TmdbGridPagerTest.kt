@@ -151,4 +151,15 @@ class TmdbGridPagerTest {
             assertEquals(40, vm.items.value.size)
             coVerify(exactly = 0) { catalog.genrePage(CatalogGenre.ACTION, TmdbMediaType.MOVIE, 3) }
         }
+
+    @Test
+    fun a_page_without_any_new_title_is_skipped() =
+        runTest(dispatcher) {
+            coEvery { catalog.genrePage(CatalogGenre.ACTION, TmdbMediaType.MOVIE, 1) } returns (emptyList<MediaCard>() to 3)
+            coEvery { catalog.genrePage(CatalogGenre.ACTION, TmdbMediaType.MOVIE, 2) } returns (cards(2) to 3)
+            val vm = pager(CatalogGenre.ACTION, TmdbMediaType.MOVIE)
+            assertEquals(20, vm.items.value.size)
+            assertEquals(false, vm.empty.value)
+            coVerify(exactly = 0) { catalog.genrePage(CatalogGenre.ACTION, TmdbMediaType.MOVIE, 3) }
+        }
 }

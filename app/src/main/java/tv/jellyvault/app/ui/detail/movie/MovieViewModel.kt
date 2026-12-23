@@ -22,7 +22,9 @@ import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest
 import timber.log.Timber
 import tv.jellyvault.app.R
 import tv.jellyvault.app.catalog.RecommendedTitles
+import tv.jellyvault.app.catalog.TmdbTitleExtras
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.withTmdbExtras
 import tv.jellyvault.app.data.ChosenStreams
 import tv.jellyvault.app.data.ExtrasItem
 import tv.jellyvault.app.data.ItemPlaybackRepository
@@ -93,12 +95,16 @@ class MovieViewModel
             }
         }
 
+        /** Summary and backdrop borrowed from TMDB, kept so the reloads after a watched or favorite change keep them */
+        @Volatile
+        private var tmdbExtras: TmdbTitleExtras? = null
+
         private suspend fun getMovie(): BaseItem {
             val item =
                 api.userLibraryApi.getItem(itemId).content.let {
                     BaseItem(it)
                 }
-            return item
+            return item.withTmdbExtras(tmdbExtras)
         }
 
         fun init(): Job =
@@ -151,11 +157,22 @@ class MovieViewModel
                     }
                 }
 
+                // The TMDB details the recommendations need also fill in a missing summary or backdrop
+                val tmdbDetails = recommendedTitles.details(TmdbMediaType.MOVIE, movie.data.providerIds)
+                if (tmdbDetails != null) {
+                    tmdbExtras = TmdbTitleExtras.of(tmdbDetails)
+                    val richer = movie.withTmdbExtras(tmdbExtras)
+                    if (richer !== movie) {
+                        _state.update { it.copy(loading = DataLoadingState.Success(richer)) }
+                        if (richer.backdropUrlOverride != movie.backdropUrlOverride) backdropService.submit(richer)
+                    }
+                }
                 if (state.value.similar.isEmpty()) {
                     // TMDB recommendations first (titles the user may not own), the library's own similar items as fallback
                     val similar =
-                        recommendedTitles
-                            .forTitle(TmdbMediaType.MOVIE, movie.data.providerIds)
+                        tmdbDetails
+                            ?.let { recommendedTitles.forDetails(it) }
+                            .orEmpty()
                             .ifEmpty {
                                 api.libraryApi
                                     .getSimilarItems(

@@ -112,13 +112,19 @@ class ExternalRowsTest {
         }
 
     @Test
-    fun the_default_home_gets_trakt_trending_movies_after_tmdb_trending_movies_only_with_a_key() {
-        val rows = defaultCatalogRows(isConfigured = true, traktEnabled = true)
-        assertEquals(HomeRowConfig.TmdbTrending(TmdbMediaType.MOVIE), rows[0])
-        assertEquals(HomeRowConfig.TraktList(TraktListKind.TRENDING, TmdbMediaType.MOVIE), rows[1])
-        assertEquals(HomeRowConfig.TmdbTrending(TmdbMediaType.TV), rows[2])
+    fun trending_mixes_trakt_in_and_what_both_agree_on_comes_first() =
+        runTest {
+            coEvery { tmdb.trending(TmdbMediaType.MOVIE, any()) } returns emptyList()
+            coEvery { tmdb.trending(TmdbMediaType.MOVIE) } returns listOf(item(1), item(2), item(3))
+            // 9 is foreign and little known, but trending on both sides of the world
+            val repo = repo(FakeSources(trakt = listOf(item(3), item(9, language = "ko", votes = 400), item(8, language = "ko", votes = 3))))
+            assertEquals(listOf(3, 1, 2, 9), repo.trendingRow(TmdbMediaType.MOVIE).map { it.tmdb!!.tmdbId })
+        }
+
+    @Test
+    fun the_default_home_has_no_trakt_row_as_the_trending_rows_mix_it_in() {
         assertTrue(defaultCatalogRows(isConfigured = true).none { it is HomeRowConfig.TraktList })
-        assertTrue(defaultCatalogRows(isConfigured = false, traktEnabled = true).isEmpty())
+        assertTrue(defaultCatalogRows(isConfigured = false).isEmpty())
     }
 
     @Test
@@ -164,14 +170,15 @@ class ExternalRowsTest {
     }
 
     @Test
-    fun films_and_series_tabs_show_trakt_rows_right_after_trending_only_with_a_key() {
-        val movie = DiscoverViewModel.specsFor(TmdbMediaType.MOVIE, tmdbConfigured = true, traktEnabled = true).map { it.kind }
-        val trending = movie.indexOf(DiscoverRowKind.Trending)
-        assertEquals(DiscoverRowKind.Trakt(TraktListKind.TRENDING), movie[trending + 1])
-        assertEquals(DiscoverRowKind.Trakt(TraktListKind.ANTICIPATED), movie[trending + 2])
-        val series = DiscoverViewModel.specsFor(TmdbMediaType.TV, tmdbConfigured = true, traktEnabled = true)
-        val anticipated = series.first { it.kind == DiscoverRowKind.Trakt(TraktListKind.ANTICIPATED) }
-        assertEquals(ResStringProvider(R.string.discover_anticipated_series), anticipated.title)
-        assertTrue(DiscoverViewModel.specsFor(TmdbMediaType.MOVIE, tmdbConfigured = true).none { it.kind is DiscoverRowKind.Trakt })
+    fun films_and_series_tabs_show_what_trakt_users_wait_for_right_after_trending_only_with_a_key() {
+        TmdbMediaType.entries.forEach { type ->
+            val with = DiscoverViewModel.specsFor(type, tmdbConfigured = true, traktEnabled = true).map { it.kind }
+            val after = with.indexOf(DiscoverRowKind.Trending) + 1
+            assertEquals(DiscoverRowKind.Trakt(TraktListKind.ANTICIPATED), with[after])
+            // Trakt's trending list is mixed into the trending row
+            assertEquals(1, with.count { it is DiscoverRowKind.Trakt })
+            val without = DiscoverViewModel.specsFor(type, tmdbConfigured = true).map { it.kind }
+            assertTrue(without.none { it is DiscoverRowKind.Trakt })
+        }
     }
 }

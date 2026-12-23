@@ -12,35 +12,94 @@ import java.time.LocalDate
 class BrowseTargetTest {
     private val today = LocalDate.of(2026, 9, 27)
 
-    private fun queries(target: BrowseTarget) = browseRows(target, today).mapNotNull { (it.kind as? BrowseRowKind.Query)?.query }
+    private fun queries(target: BrowseTarget) = browseRows(target, today).mapNotNull { it.query() }
+
+    private fun BrowseRowSpec.query() = (kind as? BrowseRowKind.Query)?.query ?: (kind as? BrowseRowKind.LongRow)?.query
+
+    private fun genreRows(
+        genre: CatalogGenre,
+        type: TmdbMediaType = TmdbMediaType.MOVIE,
+    ) = browseRows(BrowseTarget.Genre(genre, type), today)
 
     private fun kinds(target: BrowseTarget) = browseRows(target, today).map { it.kind }
 
     @Test
-    fun genre_page_is_new_popular_themes_then_top_rated_classics_and_studios() {
-        val rows = queries(BrowseTarget.Genre(CatalogGenre.ANIMATION, TmdbMediaType.MOVIE))
-        val themes = genreThemes(CatalogGenre.ANIMATION, TmdbMediaType.MOVIE).map { it.query }
-        assertEquals(4 + themes.size + 3, rows.size)
-        assertTrue(rows.all { it.genreId == 16 && it.mediaType == TmdbMediaType.MOVIE })
-        val (fresh, popular) = rows
-        assertEquals(LocalDate.of(2025, 9, 27), fresh.releasedAfter)
-        assertEquals(TmdbDiscoverQuery(TmdbMediaType.MOVIE, genreId = 16, minVotes = 200, minRating = 5.0, mainstreamOnly = true), popular)
-        assertEquals(themes, rows.subList(2, 2 + themes.size))
-        val (top, classics) = rows.drop(2 + themes.size)
-        assertEquals(TmdbSort.RATING, top.sort)
-        assertEquals(1000, top.minVotes)
+    fun genre_page_goes_from_highlights_to_themes_studios_countries_and_decades() {
+        val rows = genreRows(CatalogGenre.ANIMATION)
+        assertEquals(
+            listOf(RowGroup.HIGHLIGHTS, RowGroup.THEMES, RowGroup.STUDIOS, RowGroup.COUNTRIES, RowGroup.DECADES),
+            rows.map { it.group }.distinct(),
+        )
+        val (trends, fresh, top) = rows.map { it.kind as BrowseRowKind.LongRow }
+        assertEquals(CatalogGenre.ANIMATION, trends.trendingIn)
+        assertEquals(
+            TmdbDiscoverQuery(TmdbMediaType.MOVIE, genreId = 16, minVotes = 200, minRating = 5.0, mainstreamOnly = true),
+            trends.query,
+        )
+        assertEquals(LocalDate.of(2025, 9, 27), fresh.query.releasedAfter)
+        assertEquals(200 to 50, fresh.query.minVotes to fresh.fallbackVotes)
+        assertEquals(TmdbSort.RATING, top.query.sort)
+        assertEquals(1000, top.query.minVotes)
+        assertTrue(top.onePerSaga && !trends.onePerSaga)
         // Older films are the Classics: no Chaplin among the top rated comedies
-        assertEquals(LocalDate.of(1990, 1, 1), top.releasedAfter)
+        assertEquals(LocalDate.of(1990, 1, 1), top.query.releasedAfter)
+        val classics = rows.last().query()!!
         assertEquals(LocalDate.of(1999, 12, 31), classics.releasedBefore)
         assertEquals(500, classics.minVotes)
-        assertEquals(listOf(3, 10342, 521), rows.takeLast(3).map { it.companyId })
-        assertTrue(rows.none { it.maxVotes != null })
+        assertTrue(rows.mapNotNull { it.query()!!.companyId }.containsAll(listOf(3, 10342, 521)))
+    }
+
+    @Test
+    fun every_genre_page_has_unique_titles_and_real_queries() {
+        CatalogGenre.entries.forEach { genre ->
+            TmdbMediaType.entries.forEach { type ->
+                val rows = genreRows(genre, type)
+                assertEquals("$genre $type", rows.size, rows.map { it.title }.toSet().size)
+                assertEquals("$genre $type", rows.size, rows.map { it.kind }.toSet().size)
+                assertTrue("$genre $type", rows.all { it.group != null && it.query()!!.mediaType == type })
+                // The parts follow each other: a shortcut finds all of its part in one block
+                assertEquals(rows.map { it.group!! }.sorted(), rows.map { it.group!! })
+            }
+        }
+    }
+
+    @Test
+    fun long_genres_have_many_rows() {
+        assertTrue(genreRows(CatalogGenre.DRAMA).size >= 35)
+        assertTrue(genreRows(CatalogGenre.CRIME, TmdbMediaType.TV).size >= 28)
+    }
+
+    @Test
+    fun see_more_finds_its_row_again() {
+        val rows = genreRows(CatalogGenre.THRILLER)
+        val target = BrowseTarget.GenreRow(CatalogGenre.THRILLER, TmdbMediaType.MOVIE, 12)
+        assertEquals(rows[12], browseRow(target, today))
+        assertNull(browseRow(target.copy(index = 999), today))
+        assertTrue(browseRows(target, today).isEmpty())
+        assertNull(gridQuery(target))
+    }
+
+    @Test
+    fun series_pages_leave_news_reality_and_talk_shows_out_except_documentaries() {
+        assertTrue(genreRows(CatalogGenre.COMEDY, TmdbMediaType.TV).all { it.query()!!.withoutGenreIds.containsAll(listOf(10763, 10764, 10767)) })
+        assertTrue(genreRows(CatalogGenre.DOCUMENTARY, TmdbMediaType.TV).none { 10764 in it.query()!!.withoutGenreIds })
+    }
+
+    @Test
+    fun platforms_countries_and_miniseries() {
+        val rows = genreRows(CatalogGenre.DRAMA, TmdbMediaType.TV)
+        assertEquals(5, rows.count { it.group == RowGroup.PLATFORMS })
+        assertTrue(rows.any { it.query()!!.networkIds == listOf(49, 3186) })
+        val scandinavian = rows.single { it.query()!!.originCountry == "SE|DK|NO" }.query()!!
+        // Foreign on purpose
+        assertTrue(!scandinavian.mainstreamOnly)
+        assertEquals("2", rows.single { it.query()!!.tvType != null }.query()!!.params(1)["with_type"])
     }
 
     @Test
     fun live_action_genres_never_show_cartoons() {
         val rows = queries(BrowseTarget.Genre(CatalogGenre.DRAMA, TmdbMediaType.MOVIE))
-        assertTrue(rows.all { 16 in it.withoutGenreIds })
+        assertTrue(rows.all { 16 in it.withoutGenreIds || 16 in it.andGenreIds })
         assertEquals(listOf(16), gridQuery(BrowseTarget.Genre(CatalogGenre.DRAMA, TmdbMediaType.MOVIE))!!.withoutGenreIds)
         assertTrue(queries(BrowseTarget.Genre(CatalogGenre.FAMILY, TmdbMediaType.MOVIE)).first().withoutGenreIds.isEmpty())
     }
@@ -57,22 +116,22 @@ class BrowseTargetTest {
     }
 
     @Test
-    fun rows_below_leave_out_the_titles_already_shown() {
-        val rows = browseRows(BrowseTarget.Genre(CatalogGenre.COMEDY, TmdbMediaType.MOVIE), today).map { it.kind as BrowseRowKind.Query }
-        val (fresh, popular) = rows
-        val top = rows.single { it.query.sort == TmdbSort.RATING && it.query.keywordIds.isEmpty() && it.query.andGenreIds.isEmpty() }
-        assertTrue(fresh.exclude.isEmpty())
-        assertEquals(listOf(fresh.query), popular.exclude)
-        assertEquals(listOf(fresh.query, popular.query), top.exclude)
-        assertTrue(top.onePerSaga && !popular.onePerSaga)
+    fun highlights_and_themes_do_not_repeat_each_other() {
+        val rows = genreRows(CatalogGenre.COMEDY)
+
+        fun dedupe(group: RowGroup) = rows.filter { it.group == group }.map { (it.kind as BrowseRowKind.LongRow).dedupe }.toSet()
+        assertEquals(setOf(RowDedupe.HIGHLIGHT), dedupe(RowGroup.HIGHLIGHTS))
+        assertEquals(setOf(RowDedupe.THEME, RowDedupe.AFTER_HIGHLIGHTS), dedupe(RowGroup.THEMES))
+        assertEquals(setOf(RowDedupe.AFTER_HIGHLIGHTS), dedupe(RowGroup.DECADES))
+        assertEquals(setOf(RowDedupe.NONE), dedupe(RowGroup.COUNTRIES))
     }
 
     @Test
     fun series_genre_uses_the_series_genre_id_and_has_no_studio_rows() {
-        val rows = queries(BrowseTarget.Genre(CatalogGenre.ACTION, TmdbMediaType.TV))
-        assertEquals(4 + genreThemes(CatalogGenre.ACTION, TmdbMediaType.TV).size, rows.size)
-        assertTrue(rows.all { it.genreId == 10759 })
-        assertEquals(200, rows.last().minVotes)
+        val rows = genreRows(CatalogGenre.ACTION, TmdbMediaType.TV)
+        assertTrue(rows.none { it.group == RowGroup.STUDIOS })
+        assertTrue(rows.all { it.query()!!.genreId == 10759 })
+        assertEquals(200, rows.last().query()!!.minVotes)
     }
 
     @Test
@@ -146,7 +205,7 @@ class BrowseTargetTest {
     fun new_titles_need_fewer_votes_for_studios_and_networks() {
         assertEquals(50, queries(BrowseTarget.Studio(CatalogStudio.A24))[1].minVotes)
         assertEquals(50, queries(BrowseTarget.Network(CatalogNetwork.ARTE))[1].minVotes)
-        assertEquals(200, queries(BrowseTarget.Genre(CatalogGenre.DRAMA, TmdbMediaType.MOVIE))[0].minVotes)
+        assertEquals(200, queries(BrowseTarget.Genre(CatalogGenre.DRAMA, TmdbMediaType.MOVIE))[1].minVotes)
     }
 
     @Test
@@ -163,19 +222,23 @@ class BrowseTargetTest {
 
     @Test
     fun cartoons_are_animation_from_animation_studios() {
-        val rows = queries(BrowseTarget.Genre(CatalogGenre.CARTOONS, TmdbMediaType.MOVIE))
-        assertEquals(4, rows.size)
-        assertTrue(rows.all { it.genreId == 16 && it.companyIds.containsAll(listOf(6125, 3, 10342)) })
-        assertTrue(browseRows(BrowseTarget.Genre(CatalogGenre.CARTOONS, TmdbMediaType.TV), today).isEmpty())
+        val rows = genreRows(CatalogGenre.CARTOONS)
+        assertTrue(rows.all { it.query()!!.genreId == 16 })
+        // A studio row is that studio alone, the others any of the animation studios
+        assertTrue(rows.filter { it.group != RowGroup.STUDIOS }.all { it.query()!!.companyIds.containsAll(listOf(6125, 3, 10342)) })
+        assertTrue(rows.any { it.query()!!.companyIds == listOf(3) })
+        assertTrue(genreRows(CatalogGenre.CARTOONS, TmdbMediaType.TV).isEmpty())
     }
 
     @Test
-    fun keyword_genres_browse_like_genres() {
-        val superheroes = queries(BrowseTarget.Genre(CatalogGenre.SUPERHEROES, TmdbMediaType.MOVIE))
-        assertTrue(superheroes.all { it.genreId == 28 && it.keywordIds == listOf(9715) })
-        // New, popular, top rated, classics: the regular layout, not stand-up's
-        assertEquals(4, superheroes.size)
-        assertTrue(queries(BrowseTarget.Genre(CatalogGenre.TRUE_STORY, TmdbMediaType.TV)).all { it.keywordIds == listOf(9672) })
-        assertTrue(browseRows(BrowseTarget.Genre(CatalogGenre.SPORTS, TmdbMediaType.TV), today).isEmpty())
+    fun keyword_genres_keep_their_keyword_in_every_row() {
+        val superheroes = genreRows(CatalogGenre.SUPERHEROES)
+        assertTrue(superheroes.all { it.query()!!.params(1)["with_keywords"]!!.startsWith("9715") })
+        // No trends: TMDB's trending list has no keywords
+        assertNull((superheroes.first().kind as BrowseRowKind.LongRow).trendingIn)
+        // A theme of a keyword genre asks for both keywords
+        assertTrue(superheroes.any { it.query()!!.params(1)["with_keywords"] == "9715,155030" })
+        assertTrue(queries(BrowseTarget.Genre(CatalogGenre.TRUE_STORY, TmdbMediaType.TV)).all { it.params(1)["with_keywords"]!!.startsWith("9672") })
+        assertTrue(genreRows(CatalogGenre.SPORTS, TmdbMediaType.TV).isEmpty())
     }
 }

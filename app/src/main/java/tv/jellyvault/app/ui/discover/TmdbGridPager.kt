@@ -34,6 +34,7 @@ class TmdbGridPager(
 
     private var started = false
     private var loadedPages = 0
+    private var pagesWithoutTitles = 0
     private var totalPages = Int.MAX_VALUE
 
     /** TMDB never serves more than 500 pages; overridable in tests */
@@ -65,16 +66,22 @@ class TmdbGridPager(
         _loading.value = true
         val page = loadedPages + 1
         scope.launchIO {
+            var goOn = false
             try {
                 val (cards, total) = loadPage(page)
                 totalPages = total
                 loadedPages = page
+                val before = _items.value.size
                 _items.update { current ->
                     val known = current.mapTo(HashSet()) { it.gridId }
                     // TMDB pages sorted by popularity can shift between requests: drop titles already shown
                     current + cards.map { card -> card.toBaseItem() }.filter { known.add(it.gridId) }
                 }
-                _empty.value = page == 1 && _items.value.isEmpty()
+                // A page of titles all left out (already shown, not out yet) adds no line, so no line would ask for the next
+                // page: go on by itself, a few times at most
+                pagesWithoutTitles = if (_items.value.size > before) 0 else pagesWithoutTitles + 1
+                goOn = pagesWithoutTitles in 1..MAX_PAGES_WITHOUT_TITLES && loadedPages < minOf(totalPages, maxPages)
+                _empty.value = !goOn && _items.value.isEmpty()
                 _error.value = null
             } catch (e: CancellationException) {
                 throw e
@@ -84,11 +91,13 @@ class TmdbGridPager(
             } finally {
                 _loading.value = false
             }
+            if (goOn) loadNextPage()
         }
     }
 
     companion object {
         const val PREFETCH_DISTANCE = 12
         const val MAX_PAGES = 500
+        const val MAX_PAGES_WITHOUT_TITLES = 5
     }
 }

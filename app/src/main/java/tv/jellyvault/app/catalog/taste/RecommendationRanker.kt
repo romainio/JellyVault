@@ -96,16 +96,13 @@ fun rankForYou(
 /**
  * Where a candidate of a "because you watched X" row comes from. A title found by several sources adds them up, which
  * lifts it within its tier, but the weights keep the tiers apart: a title TMDB recommends after X always comes before
- * one that is only similar to it (even if the search found it too), which comes before one only the search found.
+ * one only the search found. TMDB's /similar list is left out: it matches on any shared keyword, so mostly noise.
  */
 enum class BecauseSource(
     val weight: Double,
 ) {
     /** /recommendations, pages 1 and 2 as one list: what people who liked X also liked */
     RECOMMENDED(1.0),
-
-    /** /similar: same genres and keywords */
-    SIMILAR(0.3),
 
     /** /discover on X's own genres and keywords, most voted first */
     DISCOVER(0.12),

@@ -28,7 +28,7 @@ class CatalogListsTest {
     private fun item(
         id: Int,
         type: TmdbMediaType,
-    ) = TmdbItem(id, type, "T$id", null, "/p.jpg", null, null, null, emptyList())
+    ) = TmdbItem(id, type, "T$id", null, "/p.jpg", null, "2020-01-01", null, emptyList())
 
     @Test
     fun list_row_marks_owned_titles() =

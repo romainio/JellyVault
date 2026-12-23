@@ -43,6 +43,9 @@ interface ExternalSources {
         mediaType: TmdbMediaType,
     ): List<TmdbItem>
 
+    /** Trakt's trending list much further down, to have enough titles left in one genre */
+    suspend fun traktTrendingDeep(mediaType: TmdbMediaType): List<TmdbItem> = traktTitles(TraktListKind.TRENDING, mediaType)
+
     suspend fun mdbListTitles(list: MdbListRow): List<TmdbItem>
 
     companion object {
@@ -115,6 +118,7 @@ internal class ExternalListLoader(
         name: String,
         ttlMs: Long,
         minYear: Int,
+        maxTitles: Int = MAX_RESOLVED,
         fetch: suspend () -> List<ExternalRef>,
     ): List<TmdbItem> =
         locks.getOrPut(name) { Mutex() }.withLock {
@@ -123,7 +127,7 @@ internal class ExternalListLoader(
             if (cached != null && time - cached.fetchedAt < ttlMs) return@withLock cached.items
             if (time < (blockedUntil[service] ?: 0L) || time < (retryAt[name] ?: 0L)) return@withLock cached?.items.orEmpty()
             try {
-                val refs = fetch().filter { minYear <= 0 || (it.year ?: Int.MAX_VALUE) >= minYear }.take(MAX_RESOLVED)
+                val refs = fetch().filter { minYear <= 0 || (it.year ?: Int.MAX_VALUE) >= minYear }.take(maxTitles)
                 val items = resolveAll(refs)
                 if (refs.isNotEmpty() && items.isEmpty()) {
                     // Nothing matched on TMDB: TMDB is down or not configured, not an empty list worth keeping
@@ -206,6 +210,15 @@ class ExternalLists
             }
         }
 
+        override suspend fun traktTrendingDeep(mediaType: TmdbMediaType): List<TmdbItem> {
+            if (!traktEnabled || !tmdb.isConfigured) return emptyList()
+            val minYear = CatalogFilter.current.minYear
+            val name = cacheName("trakt_trending_deep_${mediaType.path}", minYear)
+            return loader.titles(TraktClient.SERVICE, name, TRAKT_TTL_MS, minYear, maxTitles = DEEP_LIMIT) {
+                trakt.list(TraktListKind.TRENDING, mediaType, limit = DEEP_LIMIT)
+            }
+        }
+
         override suspend fun mdbListTitles(list: MdbListRow): List<TmdbItem> {
             if (!mdbListEnabled || !tmdb.isConfigured) return emptyList()
             val minYear = CatalogFilter.current.minYear
@@ -222,6 +235,7 @@ class ExternalLists
 
         companion object {
             const val CACHE_DIR = "external_lists"
+            const val DEEP_LIMIT = 100
             val TRAKT_TTL_MS = TimeUnit.HOURS.toMillis(6)
             val MDBLIST_TTL_MS = TimeUnit.HOURS.toMillis(24)
         }

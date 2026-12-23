@@ -18,6 +18,7 @@ import tv.jellyvault.app.catalog.tmdb.TmdbDiscoverQuery
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbListType
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.tmdb.isMainstream
 import tv.jellyvault.app.catalog.tmdb.mainstream
 import tv.jellyvault.app.catalog.top10.WeeklyTop10
 import tv.jellyvault.app.catalog.trakt.TraktListKind
@@ -55,7 +56,22 @@ class CatalogRepository
             weeklyTop10: WeeklyTop10,
         ) : this(tmdb, libraryIndex, source, weeklyTop10, SeenTitles { emptySet() })
 
+        internal var today: () -> LocalDate = LocalDate::now
+
+        private val availability = Availability(tmdb) { today() }
+
         val isConfigured: Boolean get() = tmdb.isConfigured
+
+        /**
+         * [items] without what cannot be watched at home yet (see [Availability]); a title of the library always stays
+         */
+        suspend fun available(items: List<TmdbItem>): List<TmdbItem> {
+            val kept = availability.filter(items)
+            if (kept.size == items.size) return items
+            val keys = kept.mapTo(HashSet()) { it.key }
+            val index = libraryIndex.awaitIndex()
+            return items.filter { it.key in keys || it.key in index }
+        }
 
         /** A Trakt Client ID is set (Settings › Catalog): the Trakt rows can show */
         val traktEnabled: Boolean get() = isConfigured && external.traktEnabled
@@ -65,54 +81,141 @@ class CatalogRepository
 
         /**
          * A Trakt list as catalog cards, empty without a Trakt key. Trending and popular lose the obscure foreign titles
-         * like TMDB's trending; anticipated titles are not out yet, so they keep their few votes.
+         * like TMDB's trending; anticipated titles are not out yet by definition, so they keep their few votes.
          */
         suspend fun traktRow(
             kind: TraktListKind,
             mediaType: TmdbMediaType,
         ): List<MediaCard> {
             val items = external.traktTitles(kind, mediaType).withinCatalogFilter()
-            return toCards(if (kind == TraktListKind.ANTICIPATED) items else items.mainstream())
+            return toCards(if (kind == TraktListKind.ANTICIPATED) items else available(items.mainstream()))
         }
 
         /** An IMDb chart from MDBList as catalog cards, in rank order; empty without an MDBList key */
         suspend fun mdbListRow(list: MdbListRow): List<MediaCard> = toCards(external.mdbListTitles(list).withinCatalogFilter())
 
         /**
-         * This week's trending titles for a French viewer, two TMDB pages (about 40 titles) without the obscure
-         * foreign-language ones. Series start with this week's French top 10, numbered.
+         * What is trending now and can be watched at home, about 40 titles: TMDB's list mixed with Trakt's when the user has
+         * a Trakt key, without the obscure foreign-language titles
          */
-        suspend fun trendingRow(mediaType: TmdbMediaType): List<MediaCard> {
-            val trending = tmdb.trending(mediaType).mainstream() + secondPage { tmdb.trending(mediaType, 2).mainstream() }
-            if (mediaType == TmdbMediaType.MOVIE) return toCards(trending)
-            val top =
-                try {
-                    topTenSeries()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Timber.w(e, "Top 10 failed, trending only")
-                    emptyList()
+        suspend fun trendingRow(mediaType: TmdbMediaType): List<MediaCard> = toCards(trends(mediaType).take(TRENDING_SIZE))
+
+        /** [genre] keeps its own titles only, looked for further down both lists */
+        private suspend fun trends(
+            mediaType: TmdbMediaType,
+            genre: CatalogGenre? = null,
+        ): List<TmdbItem> =
+            coroutineScope {
+                val query = genre?.let { it.discoverQuery(mediaType) ?: return@coroutineScope emptyList() }
+                val first = async { tmdb.trending(mediaType) }
+                val more =
+                    (2..if (genre == null) TRENDING_PAGES else GENRE_TRENDING_PAGES).map { page ->
+                        async { secondPage { tmdb.trending(mediaType, page) } }
+                    }
+                val fromTrakt =
+                    async {
+                        // An extra: TMDB's list alone still makes the row
+                        secondPage {
+                            if (genre == null) {
+                                external.traktTitles(TraktListKind.TRENDING, mediaType)
+                            } else {
+                                external.traktTrendingDeep(mediaType)
+                            }.withinCatalogFilter()
+                        }
+                    }
+                val trakt = fromTrakt.await()
+                val onTrakt = trakt.mapTo(HashSet()) { it.key }
+
+                suspend fun List<TmdbItem>.fitting() =
+                    available(filter { it.isMainstream(trendingElsewhere = it.key in onTrakt) && (query == null || query.hasGenreOf(it)) })
+                val fromTmdb = (first.await() + more.flatMap { it.await() }).fitting()
+                mixTrends(fromTmdb, trakt.fitting(), TrendWeights.of(mediaType, genre))
+            }
+
+        private fun TmdbDiscoverQuery.hasGenreOf(item: TmdbItem) =
+            genreId in item.genreIds && item.genreIds.none { it in withoutGenreIds }
+
+        /**
+         * A row of a genre page: up to [LONG_ROW_SIZE] titles, none of [exclude]. Short of [LONG_ROW_MIN] titles it takes
+         * lesser known ones, and it is empty when even those are too few.
+         */
+        suspend fun longRow(
+            row: BrowseRowKind.LongRow,
+            exclude: Set<TmdbKey>,
+        ): LongRowCards {
+            val seen = exclude.toHashSet()
+            val sagas = HashSet<String>()
+            val found = mutableListOf<TmdbItem>()
+
+            fun add(items: List<TmdbItem>) =
+                items.forEach { if (seen.add(it.key) && (!row.onePerSaga || sagas.add(sagaKey(it.title)))) found += it }
+            row.trendingIn?.let { genre -> add(orEmpty("Genre trends") { trends(row.query.mediaType, genre) }) }
+            for (query in listOfNotNull(row.query, row.lesserKnown())) {
+                var page = 1
+                var total = 1
+                // One more than the row shows: is there anything behind "See more"?
+                while (found.size <= LONG_ROW_SIZE && page <= minOf(total, LONG_ROW_PAGES)) {
+                    val result =
+                        if (page == 1 && query == row.query) {
+                            tmdb.discover(query)
+                        } else {
+                            pageOrNull { tmdb.discover(query, page) } ?: break
+                        }
+                    total = result.totalPages
+                    add(available(result.items.forQuery(query)))
+                    page++
                 }
-            val inTop = top.map { it.key }.toSet()
-            return toCards(top + trending.filterNot { it.key in inTop })
+                if (found.size >= LONG_ROW_MIN) break
+            }
+            if (found.size < LONG_ROW_MIN) return LongRowCards(emptyList(), hasMore = false)
+            return LongRowCards(toCards(found.take(LONG_ROW_SIZE)), hasMore = found.size > LONG_ROW_SIZE)
         }
+
+        /** The same titles with fewer votes, null when the row has no lower floor */
+        private fun BrowseRowKind.LongRow.lesserKnown() =
+            query.takeIf { fallbackVotes < it.minVotes }?.copy(minVotes = fallbackVotes, maxVotes = query.minVotes - 1)
+
+        /**
+         * One page of every title of a genre page's row, with the total number of pages: its trends, its titles, then the
+         * lesser known ones
+         */
+        suspend fun longRowPage(
+            row: BrowseRowKind.LongRow,
+            page: Int,
+        ): Pair<List<MediaCard>, Int> {
+            // Answered from the cache but for the first page of the grid
+            val known = tmdb.discover(row.query).totalPages
+            val lesserKnown = row.lesserKnown()
+            val fewVotes = lesserKnown?.let { pageOrNull { tmdb.discover(it) }?.totalPages } ?: 0
+            val trendPages = if (row.trendingIn != null) 1 else 0
+            val index = page - trendPages
+            val items =
+                when {
+                    index < 1 -> orEmpty("Genre trends") { trends(row.query.mediaType, row.trendingIn) }
+                    index <= known -> tmdb.discover(row.query, index).items.forQuery(row.query)
+                    lesserKnown != null && index <= known + fewVotes -> tmdb.discover(lesserKnown, index - known).items.forQuery(lesserKnown)
+                    else -> emptyList()
+                }
+            return toCards(available(items)) to trendPages + known + fewVotes
+        }
+
+        private suspend fun <T> pageOrNull(fetch: suspend () -> T): T? =
+            try {
+                fetch()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Next page failed")
+                null
+            }
 
         /**
          * The search page before anything is typed: this week's trending movies and series, mixed (about 80 titles)
          */
         suspend fun searchMosaic(): List<MediaCard> =
             coroutineScope {
-                val movies =
-                    async {
-                        tmdb.trending(TmdbMediaType.MOVIE).mainstream() +
-                            secondPage { tmdb.trending(TmdbMediaType.MOVIE, 2).mainstream() }
-                    }
-                val series =
-                    async {
-                        tmdb.trending(TmdbMediaType.TV).mainstream() +
-                            secondPage { tmdb.trending(TmdbMediaType.TV, 2).mainstream() }
-                    }
+                val movies = async { trends(TmdbMediaType.MOVIE).take(TRENDING_SIZE) }
+                val series = async { trends(TmdbMediaType.TV).take(TRENDING_SIZE) }
                 toCards(interleave(movies.await(), series.await()))
             }
 
@@ -126,7 +229,7 @@ class CatalogRepository
             val query = shelf.query(today)
             val first = tmdb.discover(query, 1)
             val second = if (first.totalPages > 1) secondPage { tmdb.discover(query, 2).items } else emptyList()
-            return toCards((first.items + second).forQuery(query))
+            return toCards(available((first.items + second).forQuery(query)))
         }
 
         private suspend fun secondPage(fetch: suspend () -> List<TmdbItem>): List<TmdbItem> =
@@ -162,7 +265,7 @@ class CatalogRepository
                         }
                     }
                 }
-            return toCards(items.mainstream())
+            return toCards(available(items.mainstream()))
         }
 
         /** Popular, well-rated titles of a genre (its studios, keywords, no cartoons in live-action genres) */
@@ -182,7 +285,7 @@ class CatalogRepository
         ): List<MediaCard> {
             val items = tmdb.list(type, mediaType).items
             // TMDB's popular list is where obscure foreign titles show up most
-            return toCards(if (type == TmdbListType.POPULAR) items.mainstream() else items)
+            return toCards(available(if (type == TmdbListType.POPULAR) items.mainstream() else items))
         }
 
         /**
@@ -199,7 +302,8 @@ class CatalogRepository
             return emptyList()
         }
 
-        suspend fun queryRow(query: TmdbDiscoverQuery): List<MediaCard> = toCards(tmdb.discover(query).items.forQuery(query))
+        suspend fun queryRow(query: TmdbDiscoverQuery): List<MediaCard> =
+            toCards(available(tmdb.discover(query).items.forQuery(query)))
 
         /**
          * [query] without the titles of the rows above it ([exclude]), empty when too few are left to make a row worth showing
@@ -212,7 +316,8 @@ class CatalogRepository
         ): List<MediaCard> {
             val first = tmdb.discover(query)
             val more = (2..minOf(pages, first.totalPages)).flatMap { page -> secondPage { tmdb.discover(query, page).items } }
-            val items = (first.items + more).forQuery(query).let { if (onePerSaga) it.distinctBy { item -> sagaKey(item.title) } else it }
+            val items =
+                available((first.items + more).forQuery(query)).let { if (onePerSaga) it.distinctBy { item -> sagaKey(item.title) } else it }
             if (exclude.isEmpty()) return toCards(items)
             // Same requests as the rows above: answered from the TMDB cache
             val shown = exclude.flatMap { tmdb.discover(it).items.forQuery(it) }.map { it.key }.toSet()
@@ -231,11 +336,11 @@ class CatalogRepository
                     ?.let { orEmpty("Saga row") { tmdb.collection(it.id).parts } }
                     .orEmpty()
                     .filter { it.key != self }
-            val similar = fittingRecommendations(details, details.recommendations, saga.map { it.key }.toSet())
+            val similar = available(fittingRecommendations(details, details.recommendations, saga.map { it.key }.toSet()))
             val shown = (saga + similar).map { it.key }.toSet() + self
             val byDirector =
                 details.director
-                    ?.let { director -> orEmpty("Director row") { tmdb.directedMovies(director.id).knownFilms() } }
+                    ?.let { director -> orEmpty("Director row") { available(tmdb.directedMovies(director.id).knownFilms()) } }
                     .orEmpty()
                     .filter { it.key !in shown }
             val (more, director) =
@@ -244,7 +349,7 @@ class CatalogRepository
                 } else {
                     val sameGenre =
                         sameGenreQuery(details)?.let { query ->
-                            orEmpty("Same genre row") { tmdb.discover(query).items.forQuery(query) }
+                            orEmpty("Same genre row") { available(tmdb.discover(query).items.forQuery(query)) }
                         }
                     sameGenre.orEmpty().filter { it.key !in shown } to null
                 }
@@ -275,7 +380,7 @@ class CatalogRepository
             page: Int,
         ): Pair<List<MediaCard>, Int> {
             val result = tmdb.discover(query, page)
-            return toCards(result.items.forQuery(query)) to result.totalPages
+            return toCards(available(result.items.forQuery(query))) to result.totalPages
         }
 
         private fun List<TmdbItem>.forQuery(query: TmdbDiscoverQuery) = if (query.mainstreamOnly) mainstream() else this
@@ -331,7 +436,7 @@ class CatalogRepository
         ): Pair<List<MediaCard>, Int> {
             val query = genreQuery(genre, mediaType) ?: return emptyList<MediaCard>() to 0
             val result = tmdb.discover(query, page)
-            return toCards(result.items) to result.totalPages
+            return toCards(available(result.items)) to result.totalPages
         }
 
         private suspend fun toCards(items: List<TmdbItem>): List<MediaCard> {
@@ -417,6 +522,20 @@ internal fun sagaKey(title: String): String {
     }
 }
 
+/** A genre page's row; [hasMore] when "See more" would show other titles */
+data class LongRowCards(
+    val cards: List<MediaCard>,
+    val hasMore: Boolean,
+)
+
+private const val TRENDING_SIZE = 40
+
+/** Titles not out yet leave the row: a third page makes up for them */
+private const val TRENDING_PAGES = 3
+
+/** One genre is a small part of the trending list */
+private const val GENRE_TRENDING_PAGES = 5
+private const val LONG_ROW_PAGES = 4
 private const val TOP_TEN_PARALLEL_SEARCHES = 4
 private const val GENRE_MIN_VOTES = 200
 private const val GENRE_MIN_RATING = 5.0

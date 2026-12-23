@@ -243,7 +243,7 @@ class Recommender
 
         /**
          * The titles of one "because you watched [seed]" row, asking TMDB for more only while the row is short:
-         * recommendations page 1, then page 2 and the similar titles, then a search on the seed's genres and keywords
+         * recommendations page 1, then page 2, then a search on the seed's genres and keywords
          */
         private suspend fun becauseItems(
             fetch: Fetcher,
@@ -256,12 +256,7 @@ class Recommender
             val first = fetch.recommendations(seed, 1).await()
             var row = merge(listOf(BecauseSource.RECOMMENDED to first))
             if (row.size >= BECAUSE_ROW_SIZE) return row
-            val sources =
-                listOf(
-                    BecauseSource.RECOMMENDED to first + fetch.recommendations(seed, 2).await(),
-                    // Came with the profile: no extra request
-                    BecauseSource.SIMILAR to profile?.similar.orEmpty(),
-                )
+            val sources = listOf(BecauseSource.RECOMMENDED to first + fetch.recommendations(seed, 2).await())
             row = merge(sources)
             if (row.size >= BECAUSE_ROW_SIZE || profile == null) return row
             var found = emptyList<TmdbItem>()
@@ -333,12 +328,15 @@ class Recommender
                 seed: TasteSeed,
                 page: Int,
             ): Deferred<List<TmdbItem>> =
-                call(Triple("recommendations", seed.key, page), emptyList()) { tmdb.recommendations(mediaType, seed.key.tmdbId, page) }
+                call(Triple("recommendations", seed.key, page), emptyList()) {
+                    catalog.available(tmdb.recommendations(mediaType, seed.key.tmdbId, page))
+                }
 
             fun profile(seed: TasteSeed): Deferred<TmdbSeedProfile?> =
                 call("profile" to seed.key, null) { tmdb.seedProfile(mediaType, seed.key.tmdbId) }
 
-            fun discover(query: TmdbDiscoverQuery): Deferred<List<TmdbItem>> = call(query, emptyList()) { tmdb.discover(query).items }
+            fun discover(query: TmdbDiscoverQuery): Deferred<List<TmdbItem>> = 
+                call(query, emptyList()) { catalog.available(tmdb.discover(query).items) }
         }
 
         /**
@@ -376,7 +374,7 @@ class Recommender
             val films =
                 favorites.map { director ->
                     try {
-                        tmdb.directedMovies(director.id)
+                        catalog.available(tmdb.directedMovies(director.id))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

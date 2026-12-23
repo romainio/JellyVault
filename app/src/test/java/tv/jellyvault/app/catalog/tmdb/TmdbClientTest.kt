@@ -187,7 +187,7 @@ class TmdbClientTest {
         }
 
     @Test
-    fun a_seed_profile_reads_genres_keywords_saga_directors_and_similar_titles_in_one_request() =
+    fun a_seed_profile_reads_genres_keywords_saga_and_directors_in_one_request() =
         runTest(testDispatcher) {
             val movie =
                 """
@@ -211,9 +211,8 @@ class TmdbClientTest {
             assertEquals(listOf(849, 9715), profile.keywordIds)
             assertEquals(263, profile.collectionId)
             assertEquals(listOf(525), profile.makerIds)
-            assertEquals(listOf(155), profile.similar.map { it.tmdbId })
             assertEquals(
-                "keywords,similar,credits",
+                "keywords,credits",
                 fake.requests
                     .single()
                     .url
@@ -227,7 +226,7 @@ class TmdbClientTest {
             assertNull(show.collectionId)
             // A series names its creators itself: no credits to download
             assertEquals(
-                "keywords,similar",
+                "keywords",
                 fake.requests
                     .last()
                     .url
@@ -309,5 +308,21 @@ class TmdbClientTest {
             } catch (_: TmdbException) {
             }
             assertTrue(fake.requests.isEmpty())
+        }
+
+    @Test
+    fun the_home_release_is_the_first_digital_disc_or_tv_date_of_any_country() =
+        runTest(testDispatcher) {
+            val body =
+                """
+                {"id":1,"results":[
+                 {"iso_3166_1":"FR","release_dates":[{"type":3,"release_date":"2026-09-02T00:00:00.000Z"},{"type":5,"release_date":"2027-01-06T00:00:00.000Z"}]},
+                 {"iso_3166_1":"US","release_dates":[{"type":4,"release_date":"2026-11-20T00:00:00.000Z","certification":"R"}]}]}
+                """.trimIndent()
+            val cinemas = """{"id":2,"results":[{"iso_3166_1":"US","release_dates":[{"type":3,"release_date":"2026-12-18T00:00:00.000Z"}]}]}"""
+            val fake = FakeTmdb(mapOf("/3/movie/1/release_dates" to (200 to body), "/3/movie/2/release_dates" to (200 to cinemas)))
+            val client = client(fake)
+            assertEquals(java.time.LocalDate.of(2026, 11, 20), client.homeRelease(1))
+            assertNull(client.homeRelease(2))
         }
 }
