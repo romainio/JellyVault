@@ -6,20 +6,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 
+private val MOVIE_ORDER = GENRE_FIXED_ORDER.filterNot { it.seriesOnly }
+
 class GenreChoicesTest {
     @Test
     fun movies_offer_every_genre() {
-        assertEquals(CatalogGenre.entries.size, browsableGenres(TmdbMediaType.MOVIE).size)
-        assertEquals(23, browsableGenres(TmdbMediaType.MOVIE).size)
+        val movies = browsableGenres(TmdbMediaType.MOVIE)
+        assertEquals(CatalogGenre.OFFERED.filterNot { it.seriesOnly }, movies)
+        assertEquals(22, movies.size)
+        assertFalse(CatalogGenre.HORROR in movies)
     }
 
     @Test
     fun series_offer_one_genre_per_series_page() {
         val series = browsableGenres(TmdbMediaType.TV)
-        assertEquals(13, series.size)
-        assertTrue(series.all { it.tvGenreId != null })
+        assertEquals(23, series.size)
+        assertTrue(series.all { it.tvGenreId != null || it.series != null })
         // Science fiction and Fantasy are one TMDB series genre: only one tile opens it
-        assertEquals(series.size, series.map { it.tvGenreId to it.keywordIds }.distinct().size)
+        assertEquals(series.size, series.map { Triple(it.tvGenreId, it.keywordIds, it.series) }.distinct().size)
         assertTrue(CatalogGenre.SCIENCE_FICTION in series)
         assertFalse(CatalogGenre.FANTASY in series)
         // Superheroes is Action narrowed by a keyword: its own page
@@ -28,28 +32,28 @@ class GenreChoicesTest {
 
     @Test
     fun fixed_order_holds_every_genre_once() {
-        assertEquals(CatalogGenre.entries.toSet(), GENRE_FIXED_ORDER.toSet())
-        assertEquals(CatalogGenre.entries.size, GENRE_FIXED_ORDER.size)
+        assertEquals(CatalogGenre.OFFERED.toSet(), GENRE_FIXED_ORDER.toSet())
+        assertEquals(CatalogGenre.OFFERED.size, GENRE_FIXED_ORDER.size)
     }
 
     @Test
     fun without_taste_the_order_is_the_fixed_one() {
-        assertEquals(GENRE_FIXED_ORDER, genresByTaste(TmdbMediaType.MOVIE, emptyMap()))
+        assertEquals(MOVIE_ORDER, genresByTaste(TmdbMediaType.MOVIE, emptyMap()))
         assertEquals(GENRE_FIXED_ORDER.filter { it in browsableGenres(TmdbMediaType.TV) }, genresByTaste(TmdbMediaType.TV, emptyMap()))
     }
 
     @Test
     fun favourite_genres_come_first_then_the_fixed_order() {
-        // War 1, Comedy 0.5, Horror 0.2 (TMDB movie genre ids)
-        val genres = genresByTaste(TmdbMediaType.MOVIE, mapOf(10752 to 1.0, 35 to 0.5, 27 to 0.2))
-        // Stand-up is comedy narrowed by a keyword: Comedy's score lowered (0.3), still ahead of Horror (0.2)
+        // War 1, Comedy 0.5, Music 0.2 (TMDB movie genre ids)
+        val genres = genresByTaste(TmdbMediaType.MOVIE, mapOf(10752 to 1.0, 35 to 0.5, 10402 to 0.2))
+        // Stand-up is comedy narrowed by a keyword: Comedy's score lowered (0.3), still ahead of Music (0.2)
         assertEquals(
-            listOf(CatalogGenre.WAR, CatalogGenre.COMEDY, CatalogGenre.STAND_UP, CatalogGenre.HORROR),
+            listOf(CatalogGenre.WAR, CatalogGenre.COMEDY, CatalogGenre.STAND_UP, CatalogGenre.MUSIC),
             genres.take(4),
         )
         // The genres without a score keep the fixed order after them
-        assertEquals(GENRE_FIXED_ORDER - genres.take(4).toSet(), genres.drop(4))
-        assertEquals(23, genres.size)
+        assertEquals(MOVIE_ORDER - genres.take(4).toSet(), genres.drop(4))
+        assertEquals(22, genres.size)
     }
 
     @Test
@@ -64,12 +68,12 @@ class GenreChoicesTest {
         // Loves fantasy films, a little crime: the series page "Sci-Fi & Fantasy" (named Science fiction) comes first
         val genres = genresByTaste(TmdbMediaType.TV, mapOf(14 to 1.0, 80 to 0.3))
         assertEquals(listOf(CatalogGenre.SCIENCE_FICTION, CatalogGenre.CRIME), genres.take(2))
-        assertEquals(13, genres.size)
-        assertEquals(genres.size, genres.map { it.tvGenreId to it.keywordIds }.distinct().size)
+        assertEquals(23, genres.size)
+        assertEquals(genres.size, genres.map { Triple(it.tvGenreId, it.keywordIds, it.series) }.distinct().size)
     }
 
     @Test
     fun zero_scores_count_as_unknown() {
-        assertEquals(GENRE_FIXED_ORDER, genresByTaste(TmdbMediaType.MOVIE, mapOf(10752 to 0.0)))
+        assertEquals(MOVIE_ORDER, genresByTaste(TmdbMediaType.MOVIE, mapOf(10752 to 0.0)))
     }
 }

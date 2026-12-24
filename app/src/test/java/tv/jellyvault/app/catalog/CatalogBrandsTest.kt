@@ -22,7 +22,7 @@ class CatalogBrandsTest {
             listOf(CatalogStudio.PIXAR, CatalogStudio.STUDIO_GHIBLI, CatalogStudio.DREAMWORKS_ANIMATION),
             relatedStudios(CatalogGenre.ANIMATION),
         )
-        assertEquals(listOf(CatalogStudio.BLUMHOUSE), relatedStudios(CatalogGenre.HORROR))
+        assertEquals(listOf(CatalogStudio.A24), relatedStudios(CatalogGenre.DRAMA))
         assertTrue(relatedStudios(CatalogGenre.WESTERN).isEmpty())
     }
 

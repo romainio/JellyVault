@@ -151,7 +151,7 @@ private val TOP_SINCE: LocalDate = LocalDate.of(1990, 1, 1)
 private const val ANIMATION = 16
 
 /** Genres whose pages may show cartoons */
-private val CARTOON_GENRES = setOf(CatalogGenre.ANIMATION, CatalogGenre.CARTOONS, CatalogGenre.FAMILY)
+private val CARTOON_GENRES = setOf(CatalogGenre.ANIMATION, CatalogGenre.CARTOONS, CatalogGenre.FAMILY, CatalogGenre.ANIME)
 
 /** TMDB's news, reality and talk shows: they fill the popular series, except where they belong */
 private val TV_SHOW_GENRES = listOf(10763, 10764, 10767)
@@ -169,7 +169,19 @@ internal fun excludedGenres(
  * no cartoons in live-action genres
  */
 fun CatalogGenre.discoverQuery(type: TmdbMediaType): TmdbDiscoverQuery? {
-    val id = (if (type == TmdbMediaType.MOVIE) movieGenreId else tvGenreId) ?: return null
+    if (!has(type)) return null
+    if (type == TmdbMediaType.TV && series != null) {
+        return TmdbDiscoverQuery(
+            type,
+            genreId = series.genreId,
+            keywordIds = series.keywordIds,
+            withoutGenreIds = excludedGenres(this, type) + series.withoutGenreIds,
+            withoutCompanyIds = series.withoutCompanyIds,
+            originalLanguages = series.originalLanguages,
+            tvType = series.tvType,
+        )
+    }
+    val id = if (type == TmdbMediaType.MOVIE) movieGenreId else tvGenreId
     return TmdbDiscoverQuery(
         type,
         genreId = id,
@@ -223,7 +235,10 @@ fun gridQuery(target: BrowseTarget): TmdbDiscoverQuery? {
     val base = baseQuery(target) ?: return null
     // Stand-up shows collect few votes
     if (target is BrowseTarget.Genre && target.genre.fewVotes) return base.copy(minVotes = KEYWORD_GENRE_GRID_MIN_VOTES)
-    return base.popular(mainstream = target is BrowseTarget.Genre)
+    val popular = base.popular(mainstream = target is BrowseTarget.Genre)
+    // A narrow kind of series (medical) has few titles with many votes
+    val narrow = target is BrowseTarget.Genre && target.mediaType == TmdbMediaType.TV && target.genre.series != null
+    return if (narrow) popular.copy(minVotes = GENRE_POPULAR_MIN_VOTES_TV) else popular
 }
 
 /** The row of the genre page [target] shows in full, null when that page has no such row anymore */
@@ -317,8 +332,8 @@ private fun genreRows(
     val genre = target.genre
     val movie = target.mediaType == TmdbMediaType.MOVIE
     val popular = genrePopular(genre, base)
-    // TMDB's trending list does not say which titles are about superheroes: a genre made of keywords has no trends
-    val hasTrends = base.keywordIds.isEmpty() && base.companyIds.isEmpty()
+    // TMDB's trending list does not say which titles are about superheroes or are miniseries: only real TMDB genres have trends
+    val hasTrends = base.keywordIds.isEmpty() && base.companyIds.isEmpty() && (movie || genre.series == null)
 
     fun row(
         title: StringProvider,

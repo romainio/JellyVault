@@ -178,14 +178,11 @@ fun PlaybackControls(
             seekForward = seekForward,
             modifier =
                 Modifier
-                    .padding(vertical = 0.dp)
-                    .fillMaxWidth(.95f),
+                    .padding(horizontal = PlayerLayout.ButtonInset)
+                    .fillMaxWidth(),
         )
         Box(
-            modifier =
-                Modifier
-                    .padding(horizontal = 8.dp)
-                    .fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             LeftPlaybackButtons(
                 onControllerInteraction = onControllerInteraction,
@@ -309,7 +306,7 @@ fun SeekTimecodes(
                     style = MaterialTheme.typography.labelLarge,
                     modifier =
                         Modifier
-                            .padding(8.dp),
+                            .padding(vertical = 2.dp),
                 )
             }
             CompositionLocalProvider(LocalLayoutDirection provides currentLayoutDirection) {
@@ -319,7 +316,7 @@ fun SeekTimecodes(
                     style = MaterialTheme.typography.labelLarge,
                     modifier =
                         Modifier
-                            .padding(8.dp),
+                            .padding(vertical = 2.dp),
                 )
             }
         }
@@ -327,6 +324,19 @@ fun SeekTimecodes(
 }
 
 val buttonSpacing = 12.dp
+
+/** Where the player puts what it shows at the bottom of the screen: one line on each side for everything */
+internal object PlayerLayout {
+    /** From the edge of the screen to the title, the seek bar, the times and the button icons */
+    val SideMargin = 40.dp
+
+    /** Around the glass panel. Some TVs crop the edges of the screen */
+    val PanelMargin = 16.dp
+    val PanelBottomMargin = 24.dp
+
+    /** From the edge of a button to what its icon draws: the buttons start this much earlier, so that the icons are in line */
+    val ButtonInset = 6.dp
+}
 
 @Composable
 fun LeftPlaybackButtons(

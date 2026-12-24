@@ -898,10 +898,6 @@
     <string name="theme_courtroom">Drames judiciaires</string>
     <string name="theme_sports">Drames sportifs</string>
     <string name="theme_family_drama">Drames familiaux</string>
-    <string name="theme_slasher">Slashers</string>
-    <string name="theme_haunted_house">Maisons hantées</string>
-    <string name="theme_zombies">Zombies</string>
-    <string name="theme_found_footage">Found footage</string>
     <string name="theme_mafia">Mafia</string>
     <string name="theme_prison">Films de prison</string>
     <string name="theme_detective">Enquêtes</string>
@@ -947,7 +943,6 @@
     <string name="shelf_tv_true_story">Séries inspirées de faits réels</string>
     <string name="shelf_comedies">Comédies</string>
     <string name="shelf_animation">Films d’animation</string>
-    <string name="shelf_horror">Films d’horreur</string>
     <string name="shelf_documentaries">Documentaires</string>
     <string name="home_varied_styles">Styles variés</string>
     <string name="home_watchlist">Ta liste</string>
@@ -1152,7 +1147,6 @@
     <string name="row_british_dramas">Drames britanniques</string>
     <string name="row_british_fantasy">Fantastique britannique</string>
     <string name="row_british_history">Histoire britannique</string>
-    <string name="row_british_horror">Horreur britannique</string>
     <string name="row_british_mysteries">Mystères britanniques</string>
     <string name="row_british_romances">Romances britanniques</string>
     <string name="row_british_science_fiction">Science-fiction britannique</string>
@@ -1171,11 +1165,9 @@
     <string name="row_corrupt_cops">Police corrompue</string>
     <string name="row_crime_comedies">Comédies policières</string>
     <string name="row_criminal_biopics">Biopics criminels</string>
-    <string name="row_cults">Sectes</string>
     <string name="row_cyberpunk_and_hackers">Cyberpunk et hackers</string>
     <string name="row_dance">Danse</string>
     <string name="row_dangerous_affairs">Liaisons dangereuses</string>
-    <string name="row_dark_fantasy">Fantastique horrifique</string>
     <string name="row_dinosaurs_and_monsters">Dinosaures et monstres</string>
     <string name="row_disasters">Catastrophes</string>
     <string name="row_documentaries">Documentaires</string>
@@ -1206,7 +1198,6 @@
     <string name="row_french_family_films">Films familiaux français</string>
     <string name="row_french_fantasy">Fantastique français</string>
     <string name="row_french_history">Histoire française</string>
-    <string name="row_french_horror">Horreur française</string>
     <string name="row_french_music">Musique française</string>
     <string name="row_french_mysteries">Mystères français</string>
     <string name="row_french_romances">Romances françaises</string>
@@ -1220,20 +1211,13 @@
     <string name="row_ghosts">Fantômes</string>
     <string name="row_ghosts_and_the_supernatural">Fantômes et surnaturel</string>
     <string name="row_giant_monsters">Monstres géants</string>
-    <string name="row_gore">Gore</string>
     <string name="row_historical_action">Action historique</string>
     <string name="row_historical_adventure">Aventure et histoire</string>
     <string name="row_historical_romances">Romances historiques</string>
     <string name="row_history">Histoire</string>
     <string name="row_history_and_war">Histoire et guerre</string>
     <string name="row_hitmen">Tueurs à gages</string>
-    <string name="row_home_invasions">Intrusions à domicile</string>
     <string name="row_hong_kong_action">Action hongkongaise</string>
-    <string name="row_horror_and_mystery">Horreur et mystère</string>
-    <string name="row_horror_and_science_fiction">Horreur et science-fiction</string>
-    <string name="row_horror_comedies">Comédies horrifiques</string>
-    <string name="row_horror_mysteries">Mystères horrifiques</string>
-    <string name="row_horror_thrillers">Thrillers horrifiques</string>
     <string name="row_hostages_and_home_invasions">Huis clos et intrusions</string>
     <string name="row_illness">Maladie</string>
     <string name="row_iraq_and_modern_wars">Irak et guerres modernes</string>
@@ -1245,7 +1229,6 @@
     <string name="row_japanese_action">Action japonaise</string>
     <string name="row_japanese_anime">Animés japonais</string>
     <string name="row_japanese_dramas">Drames japonais</string>
-    <string name="row_japanese_horror">Horreur japonaise</string>
     <string name="row_japanese_romances">Romances japonaises</string>
     <string name="row_japanese_science_fiction">Science-fiction japonaise</string>
     <string name="row_jazz_and_hip_hop">Jazz et hip-hop</string>
@@ -1260,7 +1243,6 @@
     <string name="row_korean_crime_series">Policiers coréens</string>
     <string name="row_korean_dramas">Drames coréens</string>
     <string name="row_korean_fantasy">Fantastique coréen</string>
-    <string name="row_korean_horror">Horreur coréenne</string>
     <string name="row_korean_mysteries">Mystères coréens</string>
     <string name="row_korean_thrillers">Thrillers coréens</string>
     <string name="row_kung_fu">Kung-fu</string>
@@ -1280,7 +1262,6 @@
     <string name="row_military_and_war">Armée et guerre</string>
     <string name="row_miniseries">Mini-séries</string>
     <string name="row_missing_persons">Disparitions</string>
-    <string name="row_monsters_and_creatures">Monstres et créatures</string>
     <string name="row_music">Musique</string>
     <string name="row_musical_romances">Romances musicales</string>
     <string name="row_mystery_and_crime">Mystère et policier</string>
@@ -1301,7 +1282,6 @@
     <string name="row_police_procedurals">Enquêtes de police</string>
     <string name="row_political_thrillers">Thrillers politiques</string>
     <string name="row_politics">Politique</string>
-    <string name="row_possession_and_exorcism">Possession et exorcisme</string>
     <string name="row_power_and_politics">Pouvoir et politique</string>
     <string name="row_prison">Prison</string>
     <string name="row_reality_documentaries">Téléréalité documentaire</string>
@@ -1316,11 +1296,9 @@
     <string name="row_science_fiction">Science-fiction</string>
     <string name="row_science_fiction_and_fantasy">Science-fiction et fantastique</string>
     <string name="row_science_fiction_comedies">Comédies de science-fiction</string>
-    <string name="row_science_fiction_horror">Science-fiction horrifique</string>
     <string name="row_science_fiction_mysteries">Mystères de science-fiction</string>
     <string name="row_science_fiction_romances">Romances de science-fiction</string>
     <string name="row_science_fiction_thrillers">Thrillers de science-fiction</string>
-    <string name="row_sharks_and_animals">Requins et animaux</string>
     <string name="row_sheriffs">Shérifs</string>
     <string name="row_shonen">Shōnen</string>
     <string name="row_sitcoms">Sitcoms</string>
@@ -1349,7 +1327,6 @@
     <string name="row_true_crime">Affaires criminelles</string>
     <string name="row_turkish_dramas">Drames turcs</string>
     <string name="row_undercover">Infiltrés</string>
-    <string name="row_vampires">Vampires</string>
     <string name="row_vampires_and_werewolves">Vampires et loups-garous</string>
     <string name="row_vietnam">Vietnam</string>
     <string name="row_war">Guerre</string>
@@ -1359,7 +1336,6 @@
     <string name="row_war_and_history">Guerre et histoire</string>
     <string name="row_war_and_romance">Guerre et romance</string>
     <string name="row_war_films">Films de guerre</string>
-    <string name="row_werewolves">Loups-garous</string>
     <string name="row_western_comedies">Comédies western</string>
     <string name="row_westerns">Westerns</string>
     <string name="row_whodunit_comedies">Comédies à énigmes</string>
@@ -1380,4 +1356,12 @@
     <string name="browse_decade_2000">Années 2000</string>
     <string name="browse_decade_1990">Années 90</string>
     <!-- /Genre page rows -->
+    <string name="catalog_genre_mafia">Mafia et cartels</string>
+    <string name="catalog_genre_survival">Survie et fin du monde</string>
+    <string name="row_crime_series">Séries policières</string>
+    <string name="row_mysteries">Mystères</string>
+    <string name="row_spanish_series">Séries espagnoles</string>
+    <string name="row_italian_series">Séries italiennes</string>
+    <string name="row_french_series">Séries françaises</string>
+    <string name="row_family">En famille</string>
 </resources>

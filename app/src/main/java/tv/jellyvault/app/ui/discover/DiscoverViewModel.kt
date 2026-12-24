@@ -267,9 +267,8 @@ class DiscoverViewModel
 
                         is DiscoverRowKind.Shelf -> {
                             ShelfCatalog
-                                .byId(
-                                    kind.shelfId,
-                                )?.let { catalogRepository.shelfRow(it, LocalDate.now()) }
+                                .byId(kind.shelfId)
+                                ?.let { catalogRepository.shelfRow(it, LocalDate.now(), stylesAbove(kind)) }
                                 .orEmpty()
                                 .map { it.toBaseItem() }
                         }
@@ -287,6 +286,13 @@ class DiscoverViewModel
                 Timber.w(e, "Discover row failed: %s", spec.kind)
                 HomeRowLoadingState.Error(spec.title, exception = e)
             }
+
+        private fun stylesAbove(style: DiscoverRowKind.Shelf): List<String> =
+            rowSpecs
+                .map { it.kind }
+                .filterIsInstance<DiscoverRowKind.Shelf>()
+                .map { it.shelfId }
+                .takeWhile { it != style.shelfId }
 
         private suspend fun continueItems(mediaType: TmdbMediaType): List<BaseItem> {
             val userId = serverRepository.currentUser?.id ?: return emptyList()

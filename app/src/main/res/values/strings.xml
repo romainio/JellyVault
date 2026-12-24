@@ -1111,10 +1111,6 @@
     <string name="theme_courtroom">Courtroom dramas</string>
     <string name="theme_sports">Sports dramas</string>
     <string name="theme_family_drama">Family dramas</string>
-    <string name="theme_slasher">Slashers</string>
-    <string name="theme_haunted_house">Haunted houses</string>
-    <string name="theme_zombies">Zombies</string>
-    <string name="theme_found_footage">Found footage</string>
     <string name="theme_mafia">Mafia</string>
     <string name="theme_prison">Prison films</string>
     <string name="theme_detective">Investigations</string>
@@ -1160,7 +1156,6 @@
     <string name="shelf_tv_true_story">Series based on a true story</string>
     <string name="shelf_comedies">Comedies</string>
     <string name="shelf_animation">Animated films</string>
-    <string name="shelf_horror">Horror films</string>
     <string name="shelf_documentaries">Documentaries</string>
     <string name="home_varied_styles">Varied styles</string>
     <string name="home_watchlist">Your list</string>
@@ -1347,7 +1342,6 @@
     <string name="row_british_dramas">British dramas</string>
     <string name="row_british_fantasy">British fantasy</string>
     <string name="row_british_history">British history</string>
-    <string name="row_british_horror">British horror</string>
     <string name="row_british_mysteries">British mysteries</string>
     <string name="row_british_romances">British romances</string>
     <string name="row_british_science_fiction">British science fiction</string>
@@ -1366,11 +1360,9 @@
     <string name="row_corrupt_cops">Corrupt cops</string>
     <string name="row_crime_comedies">Crime comedies</string>
     <string name="row_criminal_biopics">Criminal biopics</string>
-    <string name="row_cults">Cults</string>
     <string name="row_cyberpunk_and_hackers">Cyberpunk and hackers</string>
     <string name="row_dance">Dance</string>
     <string name="row_dangerous_affairs">Dangerous affairs</string>
-    <string name="row_dark_fantasy">Dark fantasy</string>
     <string name="row_dinosaurs_and_monsters">Dinosaurs and monsters</string>
     <string name="row_disasters">Disasters</string>
     <string name="row_documentaries">Documentaries</string>
@@ -1401,7 +1393,6 @@
     <string name="row_french_family_films">French family films</string>
     <string name="row_french_fantasy">French fantasy</string>
     <string name="row_french_history">French history</string>
-    <string name="row_french_horror">French horror</string>
     <string name="row_french_music">French music</string>
     <string name="row_french_mysteries">French mysteries</string>
     <string name="row_french_romances">French romances</string>
@@ -1415,20 +1406,13 @@
     <string name="row_ghosts">Ghosts</string>
     <string name="row_ghosts_and_the_supernatural">Ghosts and the supernatural</string>
     <string name="row_giant_monsters">Giant monsters</string>
-    <string name="row_gore">Gore</string>
     <string name="row_historical_action">Historical action</string>
     <string name="row_historical_adventure">Historical adventure</string>
     <string name="row_historical_romances">Historical romances</string>
     <string name="row_history">History</string>
     <string name="row_history_and_war">History and war</string>
     <string name="row_hitmen">Hitmen</string>
-    <string name="row_home_invasions">Home invasions</string>
     <string name="row_hong_kong_action">Hong Kong action</string>
-    <string name="row_horror_and_mystery">Horror and mystery</string>
-    <string name="row_horror_and_science_fiction">Horror and science fiction</string>
-    <string name="row_horror_comedies">Horror comedies</string>
-    <string name="row_horror_mysteries">Horror mysteries</string>
-    <string name="row_horror_thrillers">Horror thrillers</string>
     <string name="row_hostages_and_home_invasions">Hostages and home invasions</string>
     <string name="row_illness">Illness</string>
     <string name="row_iraq_and_modern_wars">Iraq and modern wars</string>
@@ -1440,7 +1424,6 @@
     <string name="row_japanese_action">Japanese action</string>
     <string name="row_japanese_anime">Japanese anime</string>
     <string name="row_japanese_dramas">Japanese dramas</string>
-    <string name="row_japanese_horror">Japanese horror</string>
     <string name="row_japanese_romances">Japanese romances</string>
     <string name="row_japanese_science_fiction">Japanese science fiction</string>
     <string name="row_jazz_and_hip_hop">Jazz and hip-hop</string>
@@ -1455,7 +1438,6 @@
     <string name="row_korean_crime_series">Korean crime series</string>
     <string name="row_korean_dramas">Korean dramas</string>
     <string name="row_korean_fantasy">Korean fantasy</string>
-    <string name="row_korean_horror">Korean horror</string>
     <string name="row_korean_mysteries">Korean mysteries</string>
     <string name="row_korean_thrillers">Korean thrillers</string>
     <string name="row_kung_fu">Kung fu</string>
@@ -1475,7 +1457,6 @@
     <string name="row_military_and_war">Military and war</string>
     <string name="row_miniseries">Miniseries</string>
     <string name="row_missing_persons">Missing persons</string>
-    <string name="row_monsters_and_creatures">Monsters and creatures</string>
     <string name="row_music">Music</string>
     <string name="row_musical_romances">Musical romances</string>
     <string name="row_mystery_and_crime">Mystery and crime</string>
@@ -1496,7 +1477,6 @@
     <string name="row_police_procedurals">Police procedurals</string>
     <string name="row_political_thrillers">Political thrillers</string>
     <string name="row_politics">Politics</string>
-    <string name="row_possession_and_exorcism">Possession and exorcism</string>
     <string name="row_power_and_politics">Power and politics</string>
     <string name="row_prison">Prison</string>
     <string name="row_reality_documentaries">Reality documentaries</string>
@@ -1511,11 +1491,9 @@
     <string name="row_science_fiction">Science fiction</string>
     <string name="row_science_fiction_and_fantasy">Science fiction and fantasy</string>
     <string name="row_science_fiction_comedies">Science fiction comedies</string>
-    <string name="row_science_fiction_horror">Science fiction horror</string>
     <string name="row_science_fiction_mysteries">Science fiction mysteries</string>
     <string name="row_science_fiction_romances">Science fiction romances</string>
     <string name="row_science_fiction_thrillers">Science fiction thrillers</string>
-    <string name="row_sharks_and_animals">Sharks and animals</string>
     <string name="row_sheriffs">Sheriffs</string>
     <string name="row_shonen">Shonen</string>
     <string name="row_sitcoms">Sitcoms</string>
@@ -1544,7 +1522,6 @@
     <string name="row_true_crime">True crime</string>
     <string name="row_turkish_dramas">Turkish dramas</string>
     <string name="row_undercover">Undercover</string>
-    <string name="row_vampires">Vampires</string>
     <string name="row_vampires_and_werewolves">Vampires and werewolves</string>
     <string name="row_vietnam">Vietnam</string>
     <string name="row_war">War</string>
@@ -1554,7 +1531,6 @@
     <string name="row_war_and_history">War and history</string>
     <string name="row_war_and_romance">War and romance</string>
     <string name="row_war_films">War films</string>
-    <string name="row_werewolves">Werewolves</string>
     <string name="row_western_comedies">Western comedies</string>
     <string name="row_westerns">Westerns</string>
     <string name="row_whodunit_comedies">Whodunit comedies</string>
@@ -1575,4 +1551,12 @@
     <string name="browse_decade_2000">2000s</string>
     <string name="browse_decade_1990">90s</string>
     <!-- /Genre page rows -->
+    <string name="catalog_genre_mafia">Mafia and cartels</string>
+    <string name="catalog_genre_survival">Survival and apocalypse</string>
+    <string name="row_crime_series">Crime series</string>
+    <string name="row_mysteries">Mysteries</string>
+    <string name="row_spanish_series">Spanish series</string>
+    <string name="row_italian_series">Italian series</string>
+    <string name="row_french_series">French series</string>
+    <string name="row_family">Family</string>
 </resources>

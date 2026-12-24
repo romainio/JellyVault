@@ -60,7 +60,7 @@ class SearchGenresViewModelTest {
             store.save(userId, mapOf(10752 to 1.0, 80 to 0.6))
             val viewModel = SearchGenresViewModel(art, SearchGenreKind(), store, servers)
             assertEquals(listOf(CatalogGenre.WAR, CatalogGenre.CRIME), viewModel.genres.value!!.take(2))
-            assertEquals(23, viewModel.genres.value!!.size)
+            assertEquals(22, viewModel.genres.value!!.size)
         }
 
     @Test
@@ -68,7 +68,7 @@ class SearchGenresViewModelTest {
         runTest(dispatcher) {
             every { servers.currentUser } returns null
             val viewModel = SearchGenresViewModel(art, SearchGenreKind(), TasteAffinityStore(folder.root), servers)
-            assertEquals(GENRE_FIXED_ORDER, viewModel.genres.value)
+            assertEquals(GENRE_FIXED_ORDER.filterNot { it.seriesOnly }, viewModel.genres.value)
         }
 
     @Test
@@ -79,10 +79,10 @@ class SearchGenresViewModelTest {
             val memory = SearchGenreKind()
             val first = SearchGenresViewModel(art, memory, store, servers)
             first.setKind(TmdbMediaType.TV)
-            assertEquals(13, first.genres.value!!.size)
+            assertEquals(23, first.genres.value!!.size)
             // Back on the search page later in the session: still series
             val second = SearchGenresViewModel(art, memory, store, servers)
             assertEquals(TmdbMediaType.TV, second.kind.value)
-            assertEquals(13, second.genres.value!!.size)
+            assertEquals(23, second.genres.value!!.size)
         }
 }

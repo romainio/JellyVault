@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,6 +96,9 @@ fun TmdbBrowsePage(
     // Focused grid card (-1: focus is in the rows), kept across Back so focus returns to it
     // "See more" of a row: a grid without rows, which takes focus at once
     val gridOnly = target is BrowseTarget.GenreRow
+    // The grid waits for the rows: drawn before them, its title would stay at the top of the screen and hide them above it
+    var gridReady by remember(target) { mutableStateOf(gridOnly) }
+    if (rows.isNotEmpty()) gridReady = true
     var gridFocus by rememberSaveable { mutableIntStateOf(if (gridOnly) 0 else -1) }
     val restoreIndex = remember { gridFocus }
     val restoreRequester = remember { FocusRequester() }
@@ -174,7 +178,7 @@ fun TmdbBrowsePage(
         listState = listState,
         modifier = modifier,
         footer =
-            if (grid == null) {
+            if (grid == null || !gridReady) {
                 null
             } else {
                 {

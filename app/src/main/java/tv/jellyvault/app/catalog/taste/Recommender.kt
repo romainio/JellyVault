@@ -16,6 +16,7 @@ import tv.jellyvault.app.catalog.CatalogRepository
 import tv.jellyvault.app.catalog.MediaCard
 import tv.jellyvault.app.catalog.key
 import tv.jellyvault.app.catalog.library.TmdbKey
+import tv.jellyvault.app.catalog.shelves.usualOldestYear
 import tv.jellyvault.app.catalog.tmdb.TmdbClient
 import tv.jellyvault.app.catalog.tmdb.TmdbDiscoverQuery
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
@@ -40,12 +41,13 @@ data class DirectorCards(
 )
 
 /**
- * Personal recommendations from what the user watched: TMDB recommends titles after each recent or favorite
- * title, and the titles recommended most often rank first. Computed once per [TTL_MS] for all rows.
+ * Personal recommendations from what the user watched: what TMDB recommends after each liked title, the best known and
+ * best rated first. Computed once per [TTL_MS] for all rows.
  *
- * Cold cost, per media type: one /recommendations per seed and disliked title (up to 16 + 4, as before), plus for the
- * "because" rows up to [MAX_BECAUSE_CANDIDATES] seeds × (profile + page 2 + two searches, + page 1 when the seed is not
- * among the 16), plus [FOR_YOU_MORE_SEEDS] pages 2 when "Pour toi" runs short. Usually 2 seeds × (profile + page 2).
+ * Cold cost, per media type: one /recommendations per seed and disliked title (up to [MAX_TASTE_SEEDS] +
+ * [MAX_NEGATIVE_SEEDS], kept on disk between computations), plus for the "because" rows up to [MAX_BECAUSE_CANDIDATES]
+ * seeds × (profile + page 2 + two searches, + page 1 when the seed is not among them), plus [FOR_YOU_MORE_SEEDS] pages 2
+ * when "Pour toi" runs short. Usually 2 seeds × (profile + page 2).
  */
 @Singleton
 class Recommender
@@ -194,7 +196,8 @@ class Recommender
                         // The "because" rows first: "Pour toi" draws from many seeds and can do without their titles
                         val because = becauseRows(fetch, rowSeeds, history.watched)
                         val shown = because.flatMap { row -> row.items.map { it.key } }
-                        val forYou = forYou(fetch, results, negative, history.watched + shown)
+                        val forYou =
+                            forYou(fetch, results, negative, history.watched + shown, usualOldestYear(history.liked.mapNotNull { it.year }))
                         Computed(now(), history, results, forYou, because, version, filter)
                     }
                 val results = computed.results
@@ -277,9 +280,10 @@ class Recommender
             results: List<SeedRecommendations>,
             negative: List<SeedRecommendations>,
             exclude: Set<TmdbKey>,
+            oldestYear: Int?,
         ): List<TmdbItem> {
             fun rank(from: List<SeedRecommendations>) =
-                rankForYou(from, exclude, FOR_YOU_SIZE, negative, FOR_YOU_MIN_RATING, FOR_YOU_MIN_VOTES)
+                rankForYou(from, exclude, FOR_YOU_SIZE, negative, FOR_YOU_MIN_RATING, FOR_YOU_MIN_VOTES, oldestYear)
 
             val ranked = rank(results)
             if (ranked.size >= FOR_YOU_SIZE) return ranked
@@ -415,7 +419,7 @@ class Recommender
 
             /** Stored results older than [TTL_MS] still show while recomputed, up to this age */
             const val STALE_MS = 24 * 60 * 60 * 1000L
-            const val PARALLEL_CALLS = 4
+            const val PARALLEL_CALLS = 8
 
             /** Liked films looked at for their director, most recently rated first */
             const val MAX_LIKED_FOR_DIRECTORS = 60

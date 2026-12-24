@@ -45,6 +45,25 @@ class RecommendationRankerTest {
     }
 
     @Test
+    fun the_best_known_and_rated_titles_beat_the_order_of_the_lists() {
+        val ranked = rankForYou(listOf(rec(seed(100), item(1, votes = 600), item(2, votes = 20000, rating = 8.2))), emptySet(), 10)
+        assertEquals(listOf(2, 1), ranked.map { it.tmdbId })
+    }
+
+    @Test
+    fun for_you_is_varied_one_film_per_saga_few_of_one_genre_and_old_films_last() {
+        val thrillers = (1..8).map { item(it, votes = 20000 - it).copy(genreIds = listOf(53)) }
+        val comedy = item(20).copy(genreIds = listOf(35))
+        val saga = listOf(item(30, votes = 900).copy(title = "Shrek"), item(31, votes = 800).copy(title = "Shrek 2"))
+        val old = item(40, votes = 30000).copy(releaseDate = "1960-01-01")
+        val ranked =
+            rankForYou(listOf(SeedRecommendations(seed(100), thrillers + comedy + saga + old)), emptySet(), 20, oldestYear = 1994)
+                .map { it.tmdbId }
+        assertEquals(listOf(1, 2, 3, 4, 5, 20, 30), ranked.take(7))
+        assertEquals(setOf(6, 7, 8, 40), ranked.drop(7).toSet())
+    }
+
+    @Test
     fun watched_titles_seeds_and_low_quality_are_excluded() {
         val s = seed(100)
         val watched = TmdbKey(TmdbMediaType.MOVIE, 1)

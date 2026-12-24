@@ -79,6 +79,19 @@ class LongGenreRowTest {
         }
 
     @Test
+    fun titles_the_genre_is_a_side_of_only_complete_a_short_row() =
+        runTest {
+            val side = (51..60).map { item(it, listOf(35, 18, 53)) }
+            coEvery { tmdb.discover(query, 1) } returns TmdbResultPage(side + (1..9).map { item(it) }, 1, 1)
+            assertEquals((1..9) + (51..56), repo.longRow(row, emptySet()).ids())
+            coEvery { tmdb.discover(query, 1) } returns TmdbResultPage(side + (1..16).map { item(it) }, 1, 1)
+            val long = repo.longRow(row, emptySet())
+            assertEquals((1..16).toList(), long.ids())
+            // They are behind "See more"
+            assertTrue(long.hasMore)
+        }
+
+    @Test
     fun a_top_rated_row_has_one_film_per_saga() =
         runTest {
             val titles = (1..16).map { item(it) } + item(50, title = "Saw") + item(51, title = "Saw II") + item(52, title = "Saw 3")

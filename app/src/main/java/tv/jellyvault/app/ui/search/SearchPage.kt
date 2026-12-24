@@ -12,15 +12,12 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,7 +59,6 @@ import tv.jellyvault.app.preferences.UserPreferences
 import tv.jellyvault.app.ui.cards.GridCard
 import tv.jellyvault.app.ui.cards.ItemRow
 import tv.jellyvault.app.ui.cards.ItemRowTitle
-import tv.jellyvault.app.ui.components.ExpandableFaButton
 import tv.jellyvault.app.ui.components.SearchEditTextBox
 import tv.jellyvault.app.ui.components.VoiceSearchButton
 import tv.jellyvault.app.ui.components.rememberContextMenu
@@ -73,8 +69,6 @@ import tv.jellyvault.app.ui.detail.GridItemDetails
 import tv.jellyvault.app.ui.detail.livetv.ProgramDialog
 import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.onMain
-import tv.jellyvault.app.ui.theme.jv.JvColors
-import tv.jellyvault.app.ui.titleStringRes
 import tv.jellyvault.app.ui.tryRequestFocus
 import tv.jellyvault.app.util.JvDispatchers
 import kotlin.time.Duration.Companion.milliseconds
@@ -295,22 +289,10 @@ fun SearchPage(
                 onClear = { query = "" },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 16.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.jv_search_keyboard_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = JvColors.TextMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                ExpandableFaButton(
-                    title = R.string.view_options,
-                    iconStringRes = R.string.fa_sliders,
-                    onClick = { showViewOptions = true },
-                )
-            }
+            SearchKeyboardFooter(
+                onClickViewOptions = { showViewOptions = true },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
         Box(
             modifier = Modifier.weight(1f).fillMaxHeight(),

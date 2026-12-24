@@ -2,6 +2,10 @@ package tv.jellyvault.app.catalog.taste
 
 import tv.jellyvault.app.catalog.key
 import tv.jellyvault.app.catalog.library.TmdbKey
+import tv.jellyvault.app.catalog.sagaKey
+import tv.jellyvault.app.catalog.shelves.TasteHints
+import tv.jellyvault.app.catalog.shelves.percentiles
+import tv.jellyvault.app.catalog.shelves.weightedRating
 import tv.jellyvault.app.catalog.tmdb.TmdbDiscoverQuery
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
@@ -34,10 +38,12 @@ data class BecauseRow(
 
 private const val MIN_RATING = 6.0
 private const val MIN_VOTES = 100
-private const val RATING_TIE_BREAK = 0.05
 
 /** A title at the end of a seed's list counts half as much as the first one */
 private const val POSITION_DECAY = 0.5
+
+/** Titles of one main genre in "Pour toi" */
+private const val MAX_PER_GENRE = 5
 
 /** What TMDB recommends after a disliked title counts against it, at this share */
 private const val NEGATIVE_FACTOR = 0.7
@@ -59,8 +65,11 @@ private fun scoreAll(results: List<SeedRecommendations>): Map<TmdbKey, Double> {
 }
 
 /**
- * "Pour toi": titles recommended by several of the user's seeds rank first. Already watched titles and the seeds
- * themselves are left out, as are low-rated or obscure ones.
+ * "Pour toi": among what TMDB recommends after the user's titles, the best known and best rated ones. TMDB's own order
+ * only counts between equals.
+ * Already watched titles and the seeds themselves are left out, as are low-rated or obscure ones and those mostly
+ * recommended after disliked titles. One film per saga, at most [MAX_PER_GENRE] of one main genre while others are left,
+ * and films older than [oldestYear] last.
  */
 fun rankForYou(
     results: List<SeedRecommendations>,
@@ -69,28 +78,36 @@ fun rankForYou(
     negative: List<SeedRecommendations> = emptyList(),
     minRating: Double = MIN_RATING,
     minVotes: Int = MIN_VOTES,
+    oldestYear: Int? = null,
 ): List<TmdbItem> {
     val seeds = (results + negative).map { it.seed.key }.toSet()
-    val scores = LinkedHashMap<TmdbKey, Double>()
-    val items = HashMap<TmdbKey, TmdbItem>()
-    results.forEach { (seed, recommended) ->
-        val size = recommended.size.coerceAtLeast(1)
-        recommended.forEachIndexed { position, item ->
-            val key = item.key
-            if (key in exclude || key in seeds || !item.isGoodEnough(minRating, minVotes)) return@forEachIndexed
-            items.putIfAbsent(key, item)
-            scores[key] = (scores[key] ?: 0.0) + seed.weight * (1.0 - POSITION_DECAY * position / size)
+    val items = LinkedHashMap<TmdbKey, TmdbItem>()
+    results.forEach { (_, recommended) ->
+        recommended.forEach { item ->
+            if (item.key !in exclude && item.key !in seeds && item.isGoodEnough(minRating, minVotes)) items.putIfAbsent(item.key, item)
         }
     }
+    val support = scoreAll(results)
     val against = scoreAll(negative)
-    return scores.entries
-        .map { (key, score) -> key to score - NEGATIVE_FACTOR * (against[key] ?: 0.0) }
-        // Mostly recommended after disliked titles: out
-        .filter { it.second > 0 }
-        // Stable sort: ties keep the order in which they were first seen
-        .sortedByDescending { (key, score) -> score + RATING_TIE_BREAK * (items.getValue(key).voteAverage ?: 0.0) }
-        .take(limit)
-        .map { items.getValue(it.first) }
+
+    fun net(key: TmdbKey) = support.getValue(key) - NEGATIVE_FACTOR * (against[key] ?: 0.0)
+    val kept = items.values.filter { net(it.key) > 0 }
+    val fame = percentiles(kept) { it.voteCount.toDouble() }
+    val quality = percentiles(kept) { it.weightedRating() }
+    val ranked =
+        kept
+            // Stable sorts: ties go to what several seeds recommend, then to the first seen
+            .sortedByDescending { net(it.key) }
+            .sortedByDescending { fame.getValue(it.key) + quality.getValue(it.key) }
+            .distinctBy { sagaKey(it.title) }
+    val taste = TasteHints(oldestYear = oldestYear)
+    val perGenre = HashMap<Int, Int>()
+    val (varied, rest) =
+        ranked.partition { item ->
+            val genre = item.genreIds.firstOrNull()
+            !taste.isTooOld(item) && (genre == null || perGenre.merge(genre, 1, Int::plus)!! <= MAX_PER_GENRE)
+        }
+    return (varied + rest).take(limit)
 }
 
 /**

@@ -5,6 +5,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.jellyvault.app.catalog.library.LibraryIndex
 import tv.jellyvault.app.catalog.library.LibraryItemSource
@@ -14,6 +15,7 @@ import tv.jellyvault.app.catalog.tmdb.TmdbException
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import tv.jellyvault.app.catalog.tmdb.TmdbResultPage
+import tv.jellyvault.app.catalog.tmdb.TmdbSort
 import tv.jellyvault.app.catalog.top10.WeeklyTop10
 import java.time.LocalDate
 
@@ -63,7 +65,41 @@ class LongRowsTest {
             coEvery { tmdb.discover(query, 2) } returns
                 TmdbResultPage((20..39).map { item(it) } + item(99, language = "ko").copy(voteCount = 10), 2, 5)
             val ids = repo.shelfRow(shelf, LocalDate.of(2026, 10, 5)).map { it.tmdb!!.tmdbId }
-            assertEquals((1..39).toList(), ids)
+            // Equal titles: the order is the draw of the period
+            assertEquals((1..39).toSet(), ids.toSet())
+            assertEquals(39, ids.size)
+        }
+
+    @Test
+    fun a_shelf_row_also_picks_the_best_known_titles_and_leaves_side_genres_out() =
+        runTest {
+            val shelf = ShelfCatalog.byId("comedies")!!
+            val query = shelf.query(LocalDate.of(2026, 10, 5))
+            val comedies = (1..20).map { item(it).copy(genreIds = listOf(35)) }
+            val pulpFiction = item(50).copy(genreIds = listOf(53, 80, 35), voteCount = 30000)
+            val theMask = item(60).copy(genreIds = listOf(35, 14), voteCount = 12000, voteAverage = 7.5)
+            coEvery { tmdb.discover(query, any()) } returns TmdbResultPage(comedies + pulpFiction, 1, 2)
+            coEvery { tmdb.discover(query.copy(sort = TmdbSort.VOTES), any()) } returns TmdbResultPage(listOf(pulpFiction, theMask), 1, 2)
+            val ids = repo.shelfRow(shelf, LocalDate.of(2026, 10, 5)).map { it.tmdb!!.tmdbId }
+            assertEquals(60, ids.first())
+            assertEquals((1..20).toSet() + 60, ids.toSet())
+        }
+
+    @Test
+    fun what_opens_a_style_does_not_open_the_next_one() =
+        runTest {
+            val day = LocalDate.of(2026, 10, 5)
+            val adventure = ShelfCatalog.byId("adventure")!!
+            val action = ShelfCatalog.byId("action_adventure")!!
+            val hits = (1..10).map { item(it).copy(genreIds = listOf(28, 12), voteCount = 20000 + it) }
+            val others = (11..30).map { item(it).copy(genreIds = listOf(28, 12)) }
+            coEvery { tmdb.discover(adventure.query(day), 1) } returns TmdbResultPage(hits, 1, 1)
+            coEvery { tmdb.discover(action.query(day), 1) } returns TmdbResultPage(hits + others, 1, 1)
+
+            suspend fun first(above: List<String>) = repo.shelfRow(action, day, above).take(10).map { it.tmdb!!.tmdbId }
+            assertEquals((1..10).toSet(), first(emptyList()).toSet())
+            assertTrue(first(listOf("adventure", "tv_crime")).all { it > 10 })
+            assertEquals(30, repo.shelfRow(action, day, listOf("adventure")).size)
         }
 
     @Test

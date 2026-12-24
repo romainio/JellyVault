@@ -92,6 +92,7 @@ import tv.jellyvault.app.ui.playback.overlay.DpadSeekOverlay
 import tv.jellyvault.app.ui.playback.overlay.PauseIndicator
 import tv.jellyvault.app.ui.playback.overlay.PlaybackAction
 import tv.jellyvault.app.ui.playback.overlay.PlaybackOverlay
+import tv.jellyvault.app.ui.playback.overlay.PlayerLayout
 import tv.jellyvault.app.ui.playback.overlay.SkipIndicator
 import tv.jellyvault.app.ui.playback.overlay.SkipSegmentButton
 import tv.jellyvault.app.ui.playback.overlay.rememberSeekBarState
@@ -404,8 +405,8 @@ fun PlaybackPageContent(
                         modifier =
                             Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = 16.dp)
-                                .fillMaxWidth(.95f),
+                                .padding(start = PlayerLayout.SideMargin, end = PlayerLayout.SideMargin, bottom = 16.dp)
+                                .fillMaxWidth(),
                     )
                 }
                 // Clear the overlay after a delay

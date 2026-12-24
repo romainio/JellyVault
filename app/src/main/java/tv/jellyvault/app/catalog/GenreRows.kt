@@ -80,13 +80,9 @@ private object Kw {
     const val COOKING = 1918
     const val CORRUPT_COP = 267608
     const val COURTROOM = 33519
-    const val CREATURE = 13031
-    const val CREATURE_FEATURE = 158126
-    const val CULT = 6158
     const val CYBERPUNK = 12190
     const val DANCE = 1691
     const val DANCING = 246
-    const val DEMONIC_POSSESSION = 161261
     const val DINOSAUR = 12616
     const val DISASTER = 10617
     const val DISASTER_MOVIE = 189411
@@ -94,7 +90,6 @@ private object Kw {
     const val DRUG_ADDICTION = 1803
     const val EROTIC_THRILLER = 207767
     const val ESPIONAGE = 5265
-    const val EXORCISM = 2626
     const val EXTRAMARITAL_AFFAIR = 34094
     const val FAIRY_TALE = 3205
     const val FAMILY = 18035
@@ -107,7 +102,6 @@ private object Kw {
     const val GANGSTER = 3149
     const val GHOST = 162846
     const val GLADIATOR = 1394
-    const val GORE = 10292
     const val GREEK_MYTHOLOGY = 2036
     const val HACKER = 2157
     const val HEIST = 10051
@@ -152,7 +146,6 @@ private object Kw {
     const val POLICE_PROCEDURAL = 268067
     const val POLITICAL_THRILLER = 209817
     const val POLITICS = 6078
-    const val POSSESSION = 9712
     const val PRISON = 378
     const val PSYCHOLOGICAL_THRILLER = 12565
     const val REVENGE = 9748
@@ -165,7 +158,6 @@ private object Kw {
     const val SATIRE = 8201
     const val SCIENCE = 287067
     const val SEA = 658
-    const val SHARK = 15097
     const val SHERIFF = 798
     const val SHOUNEN = 207826
     const val SITCOM = 193171
@@ -247,7 +239,15 @@ private class ExtraRows(
     fun genre(
         @StringRes title: Int,
         id: Int,
-    ) = theme(title, base.copy(andGenreIds = listOf(id), withoutGenreIds = base.withoutGenreIds - id), RowDedupe.AFTER_HIGHLIGHTS)
+    ) = theme(
+        title,
+        if (base.genreId == null) {
+            base.copy(genreId = id, withoutGenreIds = base.withoutGenreIds - id)
+        } else {
+            base.copy(andGenreIds = listOf(id), withoutGenreIds = base.withoutGenreIds - id)
+        },
+        RowDedupe.AFTER_HIGHLIGHTS,
+    )
 
     /** The page's keyword in another genre: animated superheroes */
     fun onlyGenre(
@@ -315,7 +315,6 @@ private fun ExtraRows.movieRows(genre: CatalogGenre): List<GenreExtraRow> =
                 keywords(R.string.row_amnesia, Kw.AMNESIA),
                 keywords(R.string.row_trials, Kw.COURTROOM, Kw.LAWYER),
                 keywords(R.string.row_dangerous_affairs, Kw.EXTRAMARITAL_AFFAIR, Kw.EROTIC_THRILLER),
-                genre(R.string.row_horror_thrillers, 27),
                 genre(R.string.row_science_fiction_thrillers, 878),
                 keywords(R.string.row_on_a_plane_or_a_train, Kw.AIRPLANE, Kw.TRAIN),
                 country(R.string.row_french_thrillers, "FR"),
@@ -334,7 +333,6 @@ private fun ExtraRows.movieRows(genre: CatalogGenre): List<GenreExtraRow> =
                 keywords(R.string.row_giant_monsters, Kw.KAIJU, Kw.MONSTER),
                 keywords(R.string.row_alien_invasions, Kw.ALIEN_INVASION),
                 keywords(R.string.row_disasters, Kw.DISASTER),
-                genre(R.string.row_science_fiction_horror, 27),
                 genre(R.string.row_science_fiction_comedies, 35),
                 genre(R.string.row_science_fiction_romances, 10749),
                 keywords(R.string.row_based_on_video_games, Kw.BASED_ON_VIDEO_GAME),
@@ -385,7 +383,6 @@ private fun ExtraRows.movieRows(genre: CatalogGenre): List<GenreExtraRow> =
 
         CatalogGenre.COMEDY -> {
             listOf(
-                genre(R.string.row_horror_comedies, 27),
                 genre(R.string.row_fantasy_comedies, 14),
                 genre(R.string.row_science_fiction_comedies, 878),
                 genre(R.string.row_crime_comedies, 80),
@@ -446,7 +443,6 @@ private fun ExtraRows.movieRows(genre: CatalogGenre): List<GenreExtraRow> =
                 keywords(R.string.row_missing_persons, Kw.MISSING_PERSON),
                 keywords(R.string.row_amnesia, Kw.AMNESIA),
                 keywords(R.string.row_small_towns, Kw.SMALL_TOWN),
-                genre(R.string.row_horror_mysteries, 27),
                 genre(R.string.row_science_fiction_mysteries, 878),
                 genre(R.string.row_whodunit_comedies, 35),
                 keywords(R.string.row_ghosts, Kw.GHOST),
@@ -517,29 +513,6 @@ private fun ExtraRows.movieRows(genre: CatalogGenre): List<GenreExtraRow> =
                 country(R.string.row_french_animation, "FR"),
                 studio("Walt Disney", 6125, 2),
                 studio("Illumination", 6704),
-            )
-        }
-
-        CatalogGenre.HORROR -> {
-            listOf(
-                keywords(R.string.row_vampires, Kw.VAMPIRE),
-                keywords(R.string.row_possession_and_exorcism, Kw.DEMONIC_POSSESSION, Kw.POSSESSION, Kw.EXORCISM),
-                keywords(R.string.row_ghosts, Kw.GHOST),
-                keywords(R.string.row_witches, Kw.WITCH),
-                keywords(R.string.row_werewolves, Kw.WEREWOLF),
-                keywords(R.string.row_monsters_and_creatures, Kw.CREATURE, Kw.CREATURE_FEATURE, Kw.MONSTER),
-                keywords(R.string.row_sharks_and_animals, Kw.SHARK, Kw.ANIMALS),
-                keywords(R.string.row_cults, Kw.CULT),
-                keywords(R.string.theme_survival, Kw.SURVIVAL),
-                keywords(R.string.row_home_invasions, Kw.HOME_INVASION),
-                genre(R.string.row_horror_comedies, 35),
-                genre(R.string.row_horror_and_science_fiction, 878),
-                genre(R.string.row_horror_and_mystery, 9648),
-                keywords(R.string.row_gore, Kw.GORE),
-                country(R.string.row_british_horror, "GB"),
-                country(R.string.row_japanese_horror, "JP"),
-                country(R.string.row_korean_horror, "KR"),
-                country(R.string.row_french_horror, "FR"),
             )
         }
 
@@ -620,7 +593,6 @@ private fun ExtraRows.movieRows(genre: CatalogGenre): List<GenreExtraRow> =
                 genre(R.string.row_fantasy_romances, 10749),
                 genre(R.string.row_fantasy_comedies, 35),
                 genre(R.string.row_fantasy_action, 28),
-                genre(R.string.row_dark_fantasy, 27),
                 genre(R.string.row_family_fantasy, 10751),
                 country(R.string.row_french_fantasy, "FR"),
                 country(R.string.row_british_fantasy, "GB"),
@@ -696,6 +668,11 @@ private fun ExtraRows.movieRows(genre: CatalogGenre): List<GenreExtraRow> =
                 keywords(R.string.theme_musicals, Kw.MUSICAL),
                 keywords(R.string.row_animals, Kw.TALKING_ANIMAL, Kw.ANIMALS),
             )
+        }
+
+        // Series only, or not offered
+        else -> {
+            emptyList()
         }
     }
 
@@ -889,6 +866,140 @@ private fun ExtraRows.seriesRows(genre: CatalogGenre): List<GenreExtraRow> =
             listOf(
                 onlyGenre(R.string.row_animation, 16),
                 genre(R.string.row_science_fiction_and_fantasy, 10765),
+            )
+        }
+
+        CatalogGenre.ROMANCE -> {
+            listOf(
+                genre(R.string.theme_romcom, 35),
+                genre(R.string.theme_romantic_drama, 18),
+                genre(R.string.row_fantasy_romances, 10765),
+                miniSeries(R.string.row_miniseries),
+                country(R.string.row_american_series, "US"),
+                country(R.string.row_british_series, "GB"),
+                country(R.string.row_korean_dramas, "KR"),
+                country(R.string.row_spanish_series, "ES"),
+            )
+        }
+
+        CatalogGenre.HISTORY -> {
+            listOf(
+                genre(R.string.row_period_dramas, 18),
+                genre(R.string.row_history_and_war, 10768),
+                genre(R.string.row_historical_action, 10759),
+                genre(R.string.row_crime_series, 80),
+                miniSeries(R.string.row_miniseries),
+                country(R.string.row_american_series, "US"),
+                country(R.string.row_british_series, "GB"),
+                country(R.string.row_korean_dramas, "KR"),
+                country(R.string.row_french_series, "FR"),
+            )
+        }
+
+        CatalogGenre.MINISERIES -> {
+            listOf(
+                genre(R.string.row_crime_series, 80),
+                genre(R.string.row_dramas, 18),
+                genre(R.string.row_mysteries, 9648),
+                genre(R.string.row_comedies, 35),
+                genre(R.string.row_history_and_war, 10768),
+                genre(R.string.row_science_fiction_and_fantasy, 10765),
+                genre(R.string.row_action_and_adventure, 10759),
+                keywords(R.string.theme_true_story, Kw.TRUE_STORY),
+                keywords(R.string.row_period_dramas, Kw.PERIOD_DRAMA),
+                country(R.string.row_american_series, "US"),
+                country(R.string.row_british_series, "GB"),
+                country(R.string.row_french_series, "FR"),
+                country(R.string.row_spanish_series, "ES"),
+                country(R.string.row_korean_dramas, "KR"),
+            )
+        }
+
+        CatalogGenre.MAFIA -> {
+            listOf(
+                genre(R.string.row_dramas, 18),
+                genre(R.string.row_action_and_crime, 10759),
+                miniSeries(R.string.row_miniseries),
+                country(R.string.row_american_series, "US"),
+                country(R.string.row_british_series, "GB"),
+                country(R.string.row_spanish_series, "ES"),
+                country(R.string.row_italian_series, "IT"),
+                country(R.string.row_french_series, "FR"),
+            )
+        }
+
+        CatalogGenre.SPIES -> {
+            listOf(
+                genre(R.string.row_action_and_adventure, 10759),
+                genre(R.string.row_dramas, 18),
+                genre(R.string.row_crime_series, 80),
+                genre(R.string.row_politics, 10768),
+                genre(R.string.row_mysteries, 9648),
+                miniSeries(R.string.row_miniseries),
+                country(R.string.row_american_series, "US"),
+                country(R.string.row_british_series, "GB"),
+                country(R.string.row_french_series, "FR"),
+            )
+        }
+
+        CatalogGenre.SITCOMS -> {
+            listOf(
+                genre(R.string.row_comedy_dramas, 18),
+                genre(R.string.row_family, 10751),
+                country(R.string.row_american_series, "US"),
+                country(R.string.row_british_series, "GB"),
+                country(R.string.row_french_series, "FR"),
+            )
+        }
+
+        CatalogGenre.SURVIVAL -> {
+            listOf(
+                genre(R.string.row_science_fiction_and_fantasy, 10765),
+                genre(R.string.row_action_and_adventure, 10759),
+                genre(R.string.row_dramas, 18),
+                genre(R.string.row_mysteries, 9648),
+                miniSeries(R.string.row_miniseries),
+                country(R.string.row_american_series, "US"),
+                country(R.string.row_british_series, "GB"),
+                country(R.string.row_korean_dramas, "KR"),
+            )
+        }
+
+        CatalogGenre.LAWYERS -> {
+            listOf(
+                genre(R.string.row_dramas, 18),
+                genre(R.string.row_crime_series, 80),
+                genre(R.string.row_comedy, 35),
+                miniSeries(R.string.row_miniseries),
+                country(R.string.row_american_series, "US"),
+                country(R.string.row_british_series, "GB"),
+                country(R.string.row_korean_dramas, "KR"),
+            )
+        }
+
+        CatalogGenre.MEDICAL -> {
+            listOf(
+                genre(R.string.row_dramas, 18),
+                genre(R.string.row_comedy, 35),
+                country(R.string.row_american_series, "US"),
+                country(R.string.row_korean_dramas, "KR"),
+            )
+        }
+
+        CatalogGenre.ANIME -> {
+            listOf(
+                keywords(R.string.row_shonen, Kw.SHOUNEN),
+                keywords(R.string.row_isekai, Kw.ISEKAI),
+                keywords(R.string.row_mecha_and_robots, Kw.MECHA, Kw.ROBOT),
+                keywords(R.string.theme_magic, Kw.MAGIC),
+                keywords(R.string.row_martial_arts_and_samurai, Kw.MARTIAL_ARTS, Kw.SAMURAI),
+                genre(R.string.row_animated_comedies, 35),
+                genre(R.string.row_action_and_adventure, 10759),
+                genre(R.string.row_science_fiction_and_fantasy, 10765),
+                genre(R.string.row_dramas, 18),
+                genre(R.string.row_mysteries, 9648),
+                keywords(R.string.row_romantic_animation, Kw.FIRST_LOVE, Kw.LOVE_TRIANGLE),
+                keywords(R.string.row_sports, Kw.SPORTS),
             )
         }
 

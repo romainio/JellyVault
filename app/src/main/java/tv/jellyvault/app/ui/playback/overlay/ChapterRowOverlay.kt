@@ -89,10 +89,11 @@ fun ChapterRowOverlay(
         Text(
             text = stringResource(R.string.chapters),
             style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = PlayerLayout.SideMargin),
         )
         LazyRow(
             state = listState,
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(horizontal = PlayerLayout.SideMargin, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier =
                 Modifier
@@ -148,7 +149,7 @@ fun ChapterRowOverlay(
                 style = MaterialTheme.typography.titleLarge,
                 modifier =
                     Modifier
-                        .padding(bottom = 8.dp)
+                        .padding(start = PlayerLayout.SideMargin, bottom = 8.dp)
                         .onFocusChanged {
                             if (it.isFocused) onChangeState.invoke(OverlayViewState.QUEUE)
                         }.focusable(),

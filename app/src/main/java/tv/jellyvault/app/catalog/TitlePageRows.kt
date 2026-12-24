@@ -48,7 +48,7 @@ internal fun fittingRecommendations(
         .filter { it.key != details.item.key && it.key !in shown }
         .filter { cartoon || ANIMATION !in it.genreIds }
         .filter { it.voteCount >= if (it.mediaType == TmdbMediaType.MOVIE) SIMILAR_MIN_VOTES_MOVIE else SIMILAR_MIN_VOTES_TV }
-        .mainstream()
+        .mainstream(horror = true)
 }
 
 /**

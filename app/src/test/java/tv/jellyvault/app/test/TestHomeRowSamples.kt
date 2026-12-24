@@ -160,6 +160,7 @@ class TestHomeRowSamples {
                 catalogRepository = mockk(relaxed = true),
                 recommender = mockk(relaxed = true),
                 tmdbAccount = mockk(relaxed = true),
+                shelfSource = mockk(relaxed = true),
             )
 
         val str = """{

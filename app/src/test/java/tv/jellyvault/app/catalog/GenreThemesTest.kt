@@ -66,7 +66,7 @@ class GenreThemesTest {
 
     @Test
     fun genres_without_a_series_equivalent_have_no_series_themes() {
-        assertTrue(genreThemes(CatalogGenre.HORROR, TmdbMediaType.TV).isEmpty())
+        assertTrue(genreThemes(CatalogGenre.MUSIC, TmdbMediaType.TV).isEmpty())
     }
 
     @Test

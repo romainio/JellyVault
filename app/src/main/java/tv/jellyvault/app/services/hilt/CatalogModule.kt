@@ -106,12 +106,10 @@ object CatalogModule {
 
     @Provides
     fun seenTitles(account: TmdbAccountRepository): SeenTitles =
-        SeenTitles {
-            account
-                .snapshot()
-                .ratings
-                .map { it.item.key }
-                .toSet()
+        object : SeenTitles {
+            override suspend fun keys() = ratings().map { it.item.key }.toSet()
+
+            override suspend fun ratings() = account.snapshot().ratings
         }
 
     const val ARR_SETTINGS_FILE = "arr_settings.pb"

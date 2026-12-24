@@ -2,28 +2,40 @@ package tv.jellyvault.app.catalog
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import timber.log.Timber
+import tv.jellyvault.app.catalog.account.SavedRating
 import tv.jellyvault.app.catalog.external.ExternalSources
 import tv.jellyvault.app.catalog.library.LibraryIndex
 import tv.jellyvault.app.catalog.library.LibraryItemSource
 import tv.jellyvault.app.catalog.library.TmdbKey
 import tv.jellyvault.app.catalog.mdblist.MdbListRow
+import tv.jellyvault.app.catalog.shelves.SHELF_FRONT
+import tv.jellyvault.app.catalog.shelves.SHELF_SIZE
 import tv.jellyvault.app.catalog.shelves.Shelf
+import tv.jellyvault.app.catalog.shelves.ShelfCatalog
+import tv.jellyvault.app.catalog.shelves.TasteHints
+import tv.jellyvault.app.catalog.shelves.freshFirst
+import tv.jellyvault.app.catalog.shelves.rankShelf
 import tv.jellyvault.app.catalog.tmdb.TmdbClient
 import tv.jellyvault.app.catalog.tmdb.TmdbDetails
 import tv.jellyvault.app.catalog.tmdb.TmdbDiscoverQuery
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbListType
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.tmdb.TmdbSort
 import tv.jellyvault.app.catalog.tmdb.isMainstream
 import tv.jellyvault.app.catalog.tmdb.mainstream
 import tv.jellyvault.app.catalog.top10.WeeklyTop10
 import tv.jellyvault.app.catalog.trakt.TraktListKind
 import tv.jellyvault.app.data.model.BaseItem
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -132,6 +144,10 @@ class CatalogRepository
                 mixTrends(fromTmdb, trakt.fitting(), TrendWeights.of(mediaType, genre))
             }
 
+        /** TMDB lists a title's genres roughly from the main one to the least one */
+        private fun TmdbDiscoverQuery.isMainGenreOf(item: TmdbItem) =
+            genreId == null || item.genreIds.isEmpty() || genreId in item.genreIds.take(MAIN_GENRES)
+
         private fun TmdbDiscoverQuery.hasGenreOf(item: TmdbItem) = genreId in item.genreIds && item.genreIds.none { it in withoutGenreIds }
 
         /**
@@ -145,9 +161,15 @@ class CatalogRepository
             val seen = exclude.toHashSet()
             val sagas = HashSet<String>()
             val found = mutableListOf<TmdbItem>()
+            // The genre is only a side of these: Pulp Fiction on the comedy page. They complete a short row
+            val sideGenre = mutableListOf<TmdbItem>()
 
             fun add(items: List<TmdbItem>) =
-                items.forEach { if (seen.add(it.key) && (!row.onePerSaga || sagas.add(sagaKey(it.title)))) found += it }
+                items.forEach {
+                    if (seen.add(it.key) && (!row.onePerSaga || sagas.add(sagaKey(it.title)))) {
+                        if (row.query.isMainGenreOf(it)) found += it else sideGenre += it
+                    }
+                }
             row.trendingIn?.let { genre -> add(orEmpty("Genre trends") { trends(row.query.mediaType, genre) }) }
             for (query in listOfNotNull(row.query, row.lesserKnown())) {
                 var page = 1
@@ -164,10 +186,12 @@ class CatalogRepository
                     add(available(result.items.forQuery(query)))
                     page++
                 }
-                if (found.size >= LONG_ROW_MIN) break
+                if (found.size + sideGenre.size >= LONG_ROW_MIN) break
             }
+            val others = found.size > LONG_ROW_SIZE || (found.size >= LONG_ROW_MIN && sideGenre.isNotEmpty())
+            if (found.size < LONG_ROW_MIN) found += sideGenre.take(LONG_ROW_MIN - found.size)
             if (found.size < LONG_ROW_MIN) return LongRowCards(emptyList(), hasMore = false)
-            return LongRowCards(toCards(found.take(LONG_ROW_SIZE)), hasMore = found.size > LONG_ROW_SIZE)
+            return LongRowCards(toCards(found.take(LONG_ROW_SIZE)), hasMore = others)
         }
 
         /** The same titles with fewer votes, null when the row has no lower floor */
@@ -234,18 +258,78 @@ class CatalogRepository
                 toCards(interleave(movies.await(), series.await()))
             }
 
+        /** One ranking of a style at a time: rows loading together find the TMDB answers of the first one in the cache */
+        private val shelfLocks = ConcurrentHashMap<String, Mutex>()
+
         /**
-         * About 40 titles of a home style: two TMDB pages, without the obscure foreign-language titles
+         * About 40 titles of a home style, see [rankShelf] and [freshFirst]
+         *
+         * @param above ids of the styles shown above this one: what opens them does not open this one
          */
         suspend fun shelfRow(
             shelf: Shelf,
             today: LocalDate,
-        ): List<MediaCard> {
-            val query = shelf.query(today)
-            val first = tmdb.discover(query, 1)
-            val second = if (first.totalPages > 1) secondPage { tmdb.discover(query, 2).items } else emptyList()
-            return toCards(available((first.items + second).forQuery(query)))
-        }
+            above: List<String> = emptyList(),
+        ): List<MediaCard> =
+            coroutineScope {
+                val ratings = ratings()
+                val taste = TasteHints.of(ratings)
+                val seen = ratings.mapTo(HashSet()) { it.item.key }
+                val openings =
+                    above
+                        .mapNotNull(ShelfCatalog::byId)
+                        .filter { it.mediaType == shelf.mediaType && it.id != shelf.id }
+                        .map { other ->
+                            async {
+                                orEmpty("Style above") { rankedShelf(other, today, taste).filter { it.key !in seen }.take(SHELF_FRONT) }
+                            }
+                        }
+                val ranked = rankedShelf(shelf, today, taste)
+                val shownAbove = openings.awaitAll().flatMapTo(HashSet()) { row -> row.map { it.key } }
+                // Played on Jellyfin counts as seen too; a stable sort keeps the rest in order
+                toCards(freshFirst(ranked, seen, shownAbove, taste))
+                    .sortedBy { it is MediaCard.Owned && it.item.played }
+                    .take(SHELF_SIZE)
+            }
+
+        private suspend fun rankedShelf(
+            shelf: Shelf,
+            today: LocalDate,
+            taste: TasteHints,
+        ): List<TmdbItem> =
+            shelfLocks.getOrPut(shelf.id) { Mutex() }.withLock {
+                val query = shelf.query(today)
+                val first = tmdb.discover(query, 1)
+                // A style with an order of its own (best rated, biggest box office) keeps it
+                if (query.sort != TmdbSort.POPULARITY) {
+                    val second = if (first.totalPages > 1) secondPage { tmdb.discover(query, 2).items } else emptyList()
+                    return@withLock available((first.items + second).forQuery(query))
+                }
+                val pages = 2..minOf(first.totalPages, SHELF_PAGES)
+                val items =
+                    if (pages.isEmpty()) {
+                        first.items
+                    } else {
+                        // What is watched now, and the best known titles of the style
+                        val known = query.copy(sort = TmdbSort.VOTES)
+                        coroutineScope {
+                            val more = pages.map { page -> async { secondPage { tmdb.discover(query, page).items } } }
+                            val best = (1..pages.last).map { page -> async { secondPage { tmdb.discover(known, page).items } } }
+                            first.items + (more + best).awaitAll().flatten()
+                        }
+                    }
+                available(rankShelf(shelf, items.forQuery(query), taste, today, CatalogFilter.current.voteFactor))
+            }
+
+        private suspend fun ratings(): List<SavedRating> =
+            try {
+                seenTitles.ratings()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "No ratings")
+                emptyList()
+            }
 
         private suspend fun secondPage(fetch: suspend () -> List<TmdbItem>): List<TmdbItem> =
             try {
@@ -261,7 +345,12 @@ class CatalogRepository
             genre: CatalogGenre,
             mediaType: CatalogMediaType,
         ): List<MediaCard> {
-            suspend fun titles(type: TmdbMediaType) = genreQuery(genre, type)?.let { tmdb.discover(it).items }.orEmpty()
+            // Titles the genre is a side of go last
+            suspend fun titles(type: TmdbMediaType) =
+                genreQuery(genre, type)
+                    ?.let { query ->
+                        tmdb.discover(query).items.sortedByDescending { query.isMainGenreOf(it) }
+                    }.orEmpty()
             val items =
                 when (mediaType) {
                     CatalogMediaType.MOVIE -> {
@@ -458,7 +547,7 @@ class CatalogRepository
         ): Pair<List<MediaCard>, Int> {
             val query = genreQuery(genre, mediaType) ?: return emptyList<MediaCard>() to 0
             val result = tmdb.discover(query, page)
-            return toCards(available(result.items)) to result.totalPages
+            return toCards(available(result.items.mainstream())) to result.totalPages
         }
 
         private suspend fun toCards(items: List<TmdbItem>): List<MediaCard> {
@@ -552,6 +641,10 @@ data class LongRowCards(
 
 private const val TRENDING_SIZE = 40
 
+/** Pages of each of the two lists a style is chosen from */
+private const val SHELF_PAGES = 3
+private const val MAIN_GENRES = 2
+
 /** Titles not out yet leave the row: a third page makes up for them */
 private const val TRENDING_PAGES = 3
 
@@ -570,6 +663,9 @@ internal const val MIN_DISTINCT_TITLES = 8
  */
 fun interface SeenTitles {
     suspend fun keys(): Set<TmdbKey>
+
+    /** The ratings themselves, for what they say about the user's taste */
+    suspend fun ratings(): List<SavedRating> = emptyList()
 }
 
 internal fun <T> interleave(

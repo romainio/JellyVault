@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
@@ -51,11 +52,12 @@ fun QueueRowOverlay(
         Text(
             text = stringResource(R.string.queue),
             style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = PlayerLayout.SideMargin),
         )
         LazyRow(
             contentPadding =
                 PaddingValues(
-                    horizontal = 16.dp,
+                    horizontal = PlayerLayout.SideMargin,
                     vertical = 8.dp,
                 ),
             horizontalArrangement = Arrangement.spacedBy(16.dp),

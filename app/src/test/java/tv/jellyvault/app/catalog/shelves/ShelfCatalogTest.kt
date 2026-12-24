@@ -3,6 +3,7 @@ package tv.jellyvault.app.catalog.shelves
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
 import java.time.LocalDate
 
 class ShelfCatalogTest {
@@ -24,12 +25,21 @@ class ShelfCatalogTest {
         listOf("heists", "true_story", "psychological", "crime", "action_thrillers", "emotion").forEach {
             assertTrue(it, query(it).withoutGenreIds.containsAll(listOf(16, 10751)))
         }
-        listOf("comedies", "fr_comedies", "romance", "horror", "tv_drama", "tv_action").forEach {
+        listOf("comedies", "fr_comedies", "romance", "tv_drama", "tv_action").forEach {
             assertTrue(it, 16 in query(it).withoutGenreIds)
         }
         // Spider-Verse is a superhero film, The Incredibles a family one
         assertEquals(listOf(10751), query("superheroes").withoutGenreIds)
-        listOf("animation", "tv_animation", "blockbusters").forEach { assertTrue(it, query(it).withoutGenreIds.isEmpty()) }
+        listOf("animation", "tv_animation", "blockbusters").forEach { assertTrue(it, 16 !in query(it).withoutGenreIds) }
+    }
+
+    @Test
+    fun french_styles_are_in_french_and_talk_shows_are_no_series() {
+        // Terminator 2 and The Pianist are French co-productions
+        listOf("fr_films", "fr_comedies", "tv_french").forEach { assertEquals(it, listOf("fr"), query(it).originalLanguages) }
+        ShelfCatalog.ALL.filter { it.mediaType == TmdbMediaType.TV }.forEach {
+            assertTrue(it.id, it.query(today).withoutGenreIds.containsAll(listOf(10767, 10764, 10766)))
+        }
     }
 
     @Test

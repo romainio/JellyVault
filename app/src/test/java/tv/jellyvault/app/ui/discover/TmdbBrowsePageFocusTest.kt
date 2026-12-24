@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
@@ -17,8 +18,13 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,6 +41,7 @@ import tv.jellyvault.app.catalog.MediaCard
 import tv.jellyvault.app.catalog.RowGroup
 import tv.jellyvault.app.catalog.tmdb.TmdbItem
 import tv.jellyvault.app.catalog.tmdb.TmdbMediaType
+import tv.jellyvault.app.catalog.toBaseItem
 import tv.jellyvault.app.preferences.AppPreferences
 import tv.jellyvault.app.preferences.UserPreferences
 import tv.jellyvault.app.services.ImageUrlService
@@ -42,6 +49,8 @@ import tv.jellyvault.app.services.NavigationManager
 import tv.jellyvault.app.ui.LocalImageUrlService
 import tv.jellyvault.app.ui.nav.Destination
 import tv.jellyvault.app.ui.theme.JellyVaultTheme
+import tv.jellyvault.app.ui.util.StringStringProvider
+import tv.jellyvault.app.util.HomeRowLoadingState
 
 /**
  * The remote on a genre page: the shortcuts, the rows and "See more"
@@ -71,6 +80,15 @@ class TmdbBrowsePageFocusTest {
         coEvery { catalog.queryPage(any(), any()) } returns ((9001..9006).map { card(it) } to 1)
         coEvery { catalog.longRowPage(any<BrowseRowKind.LongRow>(), any()) } returns ((9001..9012).map { card(it) } to 1)
         viewModel = TmdbBrowseViewModel(catalog, navigation, mockk(relaxed = true))
+        showPage(target, viewModel)
+        rule.waitUntil(5_000) { target !is BrowseTarget.Genre || viewModel.rows.value.isNotEmpty() }
+        settle()
+    }
+
+    private fun showPage(
+        target: BrowseTarget,
+        viewModel: TmdbBrowseViewModel,
+    ) {
         rule.setContent {
             CompositionLocalProvider(LocalImageUrlService provides mockk<ImageUrlService>(relaxed = true)) {
                 JellyVaultTheme {
@@ -84,8 +102,6 @@ class TmdbBrowsePageFocusTest {
                 }
             }
         }
-        rule.waitUntil(5_000) { target !is BrowseTarget.Genre || viewModel.rows.value.isNotEmpty() }
-        settle()
     }
 
     private fun settle() {
@@ -155,5 +171,38 @@ class TmdbBrowsePageFocusTest {
         press(Key.DirectionCenter)
         // Second line of six, first column
         verify { navigation.navigateTo(match { it is Destination.TmdbDetail && it.item.tmdbId == 9007 }) }
+    }
+
+    @Test
+    fun rows_that_arrive_after_the_grid_title_are_still_at_the_top_of_the_page() {
+        val rows = MutableStateFlow<List<HomeRowLoadingState>>(emptyList())
+        val pager = TmdbGridPager(CoroutineScope(Dispatchers.Unconfined)) { (9001..9012).map { card(it) } to 1 }
+        pager.start()
+        val lateRows =
+            mockk<TmdbBrowseViewModel>(relaxed = true) {
+                every { this@mockk.rows } returns rows
+                every { grid } returns MutableStateFlow(pager)
+                every { groups } returns MutableStateFlow(listOf(RowGroup.HIGHLIGHTS, RowGroup.DECADES))
+                every { selectedGroup } returns MutableStateFlow(RowGroup.HIGHLIGHTS)
+            }
+        showPage(genre, lateRows)
+        settle()
+        // The rows come as placeholders, then load one right after the other
+        // Never idle while a placeholder shimmers: the clock is moved by hand
+        rule.mainClock.autoAdvance = false
+        rows.value = (1..4).map { HomeRowLoadingState.Pending(StringStringProvider("Row $it")) }
+        rule.mainClock.advanceTimeBy(500)
+        (1..4).forEach { row ->
+            rows.update { states ->
+                states.toMutableList().also {
+                    val cards = (1..3).map { id -> card(100 * row + id).toBaseItem() }
+                    it[row - 1] = HomeRowLoadingState.Success(StringStringProvider("Row $row"), cards)
+                }
+            }
+            rule.mainClock.advanceTimeBy(32)
+        }
+        rule.mainClock.autoAdvance = true
+        settle()
+        rule.onNode(hasText("Row 1")).assertIsDisplayed()
     }
 }

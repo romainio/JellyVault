@@ -61,7 +61,7 @@ class RatingsTasteTest {
     @Test
     fun ratings_of_the_other_type_are_ignored_and_seeds_are_capped() {
         val series = SavedRating(item(30, type = TmdbMediaType.TV), 10.0)
-        val many = (100..140).map { rated(it, 9.0) }
+        val many = (100..240).map { rated(it, 9.0) }
         val history = jellyfin.withRatings(many + series, movie)
         assertTrue(history.seeds.none { it.key.tmdbId == 30 })
         assertEquals(MAX_TASTE_SEEDS, history.seeds.size)

@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -206,17 +205,16 @@ private fun SeekBarDisplay(
     val isFocused by interactionSource.collectIsFocusedAsState()
     var leftHandledByRepeat by remember { mutableStateOf(false) }
     var rightHandledByRepeat by remember { mutableStateOf(false) }
-    val animatedIndicatorHeight by animateDpAsState(
-        targetValue = 6.dp.times((if (isFocused) 2f else 1f)),
-    )
+    // Only the drawing grows with focus: a change of height would move the whole panel
+    val lineHeight by animateDpAsState(if (isFocused) SeekBarSizes.FocusedLine else SeekBarSizes.Line)
+    val thumbRadius by animateDpAsState(if (isFocused) SeekBarSizes.FocusedThumb else SeekBarSizes.Thumb)
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Canvas(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(animatedIndicatorHeight)
-                    .padding(horizontal = 4.dp)
+                    .height(SeekBarSizes.Height)
                     .onPreviewKeyEvent { event ->
                         if (!isDpadLeft(event) && !isDpadRight(event)) {
                             Timber.v("Ignoring %s", event)
@@ -283,46 +281,40 @@ private fun SeekBarDisplay(
                         }
                     }.focusable(enabled = enabled, interactionSource = interactionSource),
             onDraw = {
-                val yOffset = size.height.div(2)
-                drawLine(
-                    color = onSurface.copy(alpha = 0.25f),
-                    start = Offset(x = 0f, y = yOffset),
-                    end = Offset(x = size.width, y = yOffset),
-                    strokeWidth = size.height,
+                val y = size.height / 2
+                val stroke = lineHeight.toPx()
+                // The round ends reach half a line further: keep them inside the bar's bounds
+                val start = stroke / 2
+                val length = size.width - stroke
+
+                fun line(
+                    lineColor: Color,
+                    fraction: Float,
+                ) = drawLine(
+                    color = lineColor,
+                    start = Offset(x = start, y = y),
+                    end = Offset(x = start + length * fraction, y = y),
+                    strokeWidth = stroke,
                     cap = StrokeCap.Round,
                 )
-                drawLine(
-                    color = onSurface.copy(alpha = .65f),
-                    start = Offset(x = 0f, y = yOffset),
-                    end =
-                        Offset(
-                            x = size.width.times(bufferedProgress),
-                            y = yOffset,
-                        ),
-                    strokeWidth = size.height,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = color,
-                    start = Offset(x = 0f, y = yOffset),
-                    end =
-                        Offset(
-                            x = size.width.times(progress),
-                            y = yOffset,
-                        ),
-                    strokeWidth = size.height,
-                    cap = StrokeCap.Round,
-                )
+                line(onSurface.copy(alpha = 0.25f), 1f)
+                line(onSurface.copy(alpha = .65f), bufferedProgress)
+                line(color, progress)
                 drawCircle(
                     color = Color.White,
-                    radius = size.height + 2,
-                    center =
-                        Offset(
-                            x = size.width.times(progress),
-                            y = yOffset,
-                        ),
+                    radius = thumbRadius.toPx(),
+                    center = Offset(x = start + length * progress, y = y),
                 )
             },
         )
     }
+}
+
+private object SeekBarSizes {
+    /** Room for the focused thumb */
+    val Height = 16.dp
+    val Line = 4.dp
+    val FocusedLine = 6.dp
+    val Thumb = 5.dp
+    val FocusedThumb = 8.dp
 }

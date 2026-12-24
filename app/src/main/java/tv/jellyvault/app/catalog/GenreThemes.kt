@@ -47,10 +47,6 @@ private object Keyword {
     const val COURTROOM = 33519
     const val SPORTS = 6075
     const val FAMILY_RELATIONSHIPS = 10235
-    const val SLASHER = 12339
-    const val HAUNTED_HOUSE = 3358
-    const val ZOMBIE = 12377
-    const val FOUND_FOOTAGE = 163053
     const val MAFIA = 10391
     const val PRISON = 378
     const val DETECTIVE = 703
@@ -153,7 +149,7 @@ fun genreThemes(
     genre: CatalogGenre,
     type: TmdbMediaType,
 ): List<ThemeRow> {
-    if (genre.companyIds.isNotEmpty() || genre.keywordIds.isNotEmpty()) return emptyList()
+    if (genre.companyIds.isNotEmpty() || genre.keywordIds.isNotEmpty() || genre.retired) return emptyList()
     val id = (if (type == TmdbMediaType.MOVIE) genre.movieGenreId else genre.tvGenreId) ?: return emptyList()
     val movie = type == TmdbMediaType.MOVIE
     val without =
@@ -309,17 +305,6 @@ fun genreThemes(
                 kw(R.string.theme_biopic, Keyword.BIOGRAPHY, votes = DOCUMENTARY_MIN_VOTES),
                 kw(R.string.theme_sports, Keyword.SPORTS, votes = DOCUMENTARY_MIN_VOTES),
                 kw(R.string.theme_space, Keyword.SPACE, votes = DOCUMENTARY_MIN_VOTES),
-            )
-        }
-
-        CatalogGenre.HORROR -> {
-            listOf(
-                kw(R.string.theme_psychological, Keyword.PSYCHOLOGICAL_THRILLER),
-                kw(R.string.theme_haunted_house, Keyword.HAUNTED_HOUSE),
-                kw(R.string.theme_slasher, Keyword.SLASHER),
-                kw(R.string.theme_zombies, Keyword.ZOMBIE),
-                kw(R.string.theme_found_footage, Keyword.FOUND_FOOTAGE),
-                serialKiller,
             )
         }
 

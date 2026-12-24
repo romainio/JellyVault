@@ -64,6 +64,31 @@ class BrowseTargetTest {
     }
 
     @Test
+    fun there_is_no_horror_page_nor_horror_row() {
+        CatalogGenre.OFFERED.forEach { genre ->
+            TmdbMediaType.entries.forEach { type ->
+                assertTrue("$genre $type", genreRows(genre, type).none { it.query()!!.let { q -> q.genreId == 27 || 27 in q.andGenreIds } })
+            }
+        }
+    }
+
+    @Test
+    fun series_have_pages_for_kinds_tmdb_has_no_genre_for() {
+        val mafia = genreRows(CatalogGenre.MAFIA, TmdbMediaType.TV).map { it.query()!! }
+        assertTrue(mafia.all { 10391 in it.keywordIds && 16 in it.withoutGenreIds && 10767 in it.withoutGenreIds })
+        // A genre row of a page that is no genre asks for that genre
+        assertTrue(mafia.any { it.genreId == 18 && it.params(1)["with_genres"] == "18" })
+        val miniseries = genreRows(CatalogGenre.MINISERIES, TmdbMediaType.TV)
+        assertTrue(miniseries.all { it.query()!!.tvType == 2 })
+        // TMDB's trending list does not tell a miniseries
+        assertTrue(miniseries.none { (it.kind as BrowseRowKind.LongRow).trendingIn != null })
+        assertTrue(genreRows(CatalogGenre.ANIME, TmdbMediaType.TV).all { it.query()!!.originalLanguages == listOf("ja") })
+        assertEquals(80, gridQuery(BrowseTarget.Genre(CatalogGenre.MEDICAL, TmdbMediaType.TV))!!.minVotes)
+        assertNull(gridQuery(BrowseTarget.Genre(CatalogGenre.MAFIA, TmdbMediaType.MOVIE)))
+        assertTrue(genreRows(CatalogGenre.MAFIA, TmdbMediaType.MOVIE).isEmpty())
+    }
+
+    @Test
     fun long_genres_have_many_rows() {
         assertTrue(genreRows(CatalogGenre.DRAMA).size >= 35)
         assertTrue(genreRows(CatalogGenre.CRIME, TmdbMediaType.TV).size >= 28)
@@ -199,8 +224,8 @@ class BrowseTargetTest {
             TmdbDiscoverQuery(TmdbMediaType.MOVIE, companyId = 420, minVotes = 200, minRating = 5.0),
             gridQuery(BrowseTarget.Studio(CatalogStudio.MARVEL_STUDIOS)),
         )
-        assertNull(gridQuery(BrowseTarget.Genre(CatalogGenre.HORROR, TmdbMediaType.TV)))
-        assertTrue(browseRows(BrowseTarget.Genre(CatalogGenre.HORROR, TmdbMediaType.TV), today).isEmpty())
+        assertNull(gridQuery(BrowseTarget.Genre(CatalogGenre.MUSIC, TmdbMediaType.TV)))
+        assertTrue(browseRows(BrowseTarget.Genre(CatalogGenre.MUSIC, TmdbMediaType.TV), today).isEmpty())
     }
 
     @Test

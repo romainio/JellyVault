@@ -106,15 +106,6 @@ fun PlaybackOverlay(
 
     val density = LocalDensity.current
 
-    val titleHeight =
-        remember(item?.title, density) {
-            if (item?.title.isNotNullOrBlank()) with(density) { titleTextSize.toDp() } else 0.dp
-        }
-    val subtitleHeight =
-        remember(item?.subtitleLong, density) {
-            if (item?.subtitleLong.isNotNullOrBlank()) with(density) { subtitleTextSize.toDp() } else 0.dp
-        }
-
     // This will be calculated after composition
     var controllerHeight by remember { mutableStateOf(0.dp) }
     var state by remember(controllerViewState.controlsVisible) {
@@ -212,16 +203,21 @@ fun PlaybackOverlay(
                         onChangeState = onChangeState,
                         modifier =
                             Modifier
-                                // Keep the buttons inside the TV safe area: some TVs crop the screen edges
-                                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                                .onGloballyPositioned {
+                                    controllerHeight = with(density) { it.size.height.toDp() }
+                                }.padding(
+                                    start = PlayerLayout.PanelMargin,
+                                    end = PlayerLayout.PanelMargin,
+                                    bottom = PlayerLayout.PanelBottomMargin,
+                                )
                                 // The controls sit on a dark glass panel, readable over any picture
                                 .clip(JvShapes.Panel)
                                 .background(JvColors.Night.copy(alpha = 0.55f))
                                 .border(1.dp, JvColors.Glass, JvShapes.Panel)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .onGloballyPositioned {
-                                    controllerHeight = with(density) { it.size.height.toDp() }
-                                },
+                                .padding(
+                                    horizontal = PlayerLayout.SideMargin - PlayerLayout.PanelMargin - PlayerLayout.ButtonInset,
+                                    vertical = 10.dp,
+                                ),
                         seekBarInteractionSource = seekBarInteractionSource,
                     )
                 }
@@ -235,9 +231,7 @@ fun PlaybackOverlay(
                             hasNext = nextEnabled,
                             onChangeState = onChangeState,
                             modifier =
-                                Modifier
-                                    .padding(horizontal = 8.dp)
-                                    .fillMaxWidth(),
+                                Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -259,7 +253,7 @@ fun PlaybackOverlay(
                             onClickPlaylist = onClickPlaylist,
                             modifier =
                                 Modifier
-                                    .padding(8.dp)
+                                    .padding(vertical = 8.dp)
                                     .fillMaxWidth(),
                         )
                     }
@@ -284,7 +278,9 @@ fun PlaybackOverlay(
                     modifier =
                         Modifier
                             .align(Alignment.Center)
-                            .fillMaxWidth(.95f),
+                            // The width of the seek bar, so that the preview follows its thumb
+                            .padding(horizontal = PlayerLayout.SideMargin)
+                            .fillMaxWidth(),
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -294,7 +290,7 @@ fun PlaybackOverlay(
                                 .align(Alignment.BottomStart)
                                 .offsetByPercent(
                                     xPercentage = seekProgressPercent.coerceIn(0f, 1f),
-                                ).padding(bottom = controllerHeight - titleHeight - subtitleHeight),
+                                ).padding(bottom = controllerHeight + 8.dp),
                     ) {
                         TrickplayPreview(
                             seekProgressMs = seekProgressMs,

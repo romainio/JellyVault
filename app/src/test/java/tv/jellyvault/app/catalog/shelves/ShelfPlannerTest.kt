@@ -71,10 +71,10 @@ class ShelfPlannerTest {
 
     @Test
     fun affinity_makes_a_shelf_come_back_more_often() {
-        fun frequency(affinity: Map<Int, Double>) = (0 until 200).count { i -> "horror" in plan(monday.plusDays(i * 3L), affinity) }
+        fun frequency(affinity: Map<Int, Double>) = (0 until 200).count { i -> "documentaries" in plan(monday.plusDays(i * 3L), affinity) }
         val neutral = frequency(emptyMap())
-        val horrorFan = frequency(mapOf(27 to 1.0))
-        assertTrue("neutral=$neutral fan=$horrorFan", horrorFan > neutral + 15)
+        val fan = frequency(mapOf(99 to 1.0))
+        assertTrue("neutral=$neutral fan=$fan", fan > neutral + 15)
     }
 
     @Test

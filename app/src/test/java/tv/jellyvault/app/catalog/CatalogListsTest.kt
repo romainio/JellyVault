@@ -67,7 +67,7 @@ class CatalogListsTest {
     @Test
     fun series_genre_without_tv_id_is_empty_without_calling_tmdb() =
         runTest {
-            val (cards, total) = repo.genrePage(CatalogGenre.HORROR, TmdbMediaType.TV, 1)
+            val (cards, total) = repo.genrePage(CatalogGenre.MUSIC, TmdbMediaType.TV, 1)
             assertEquals(0, cards.size)
             assertEquals(0, total)
             coVerify(exactly = 0) { tmdb.discoverPage(any(), any(), any()) }

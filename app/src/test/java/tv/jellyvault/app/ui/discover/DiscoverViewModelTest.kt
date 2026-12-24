@@ -72,7 +72,7 @@ class DiscoverViewModelTest {
         coEvery { catalog.genreRow(any(), any()) } returns listOf(card(3))
         coEvery { catalog.queryRow(any()) } returns listOf(card(4))
         coEvery { catalog.weeklyTop10Row() } returns listOf(card(5))
-        coEvery { catalog.shelfRow(any(), any()) } returns listOf(card(6))
+        coEvery { catalog.shelfRow(any(), any(), any()) } returns listOf(card(6))
         coEvery { shelves.plan(ShelfScope.MOVIES, any()) } returns listOf("fr_films", "comedies")
         coEvery { shelves.plan(ShelfScope.SERIES, any()) } returns listOf("tv_crime")
         coEvery { nextUp.getResume(userId, any(), any(), any()) } returns listOf(base(BaseItemKind.MOVIE), base(BaseItemKind.EPISODE))
@@ -307,6 +307,7 @@ class DiscoverViewModelTest {
                 catalog.shelfRow(
                     tv.jellyvault.app.catalog.shelves.ShelfCatalog
                         .byId("tv_crime")!!,
+                    any(),
                     any(),
                 )
             }

@@ -53,6 +53,8 @@ import tv.jellyvault.app.catalog.defaultCatalogRows
 import tv.jellyvault.app.catalog.defaultHomeOrder
 import tv.jellyvault.app.catalog.directorNames
 import tv.jellyvault.app.catalog.shelves.ShelfCatalog
+import tv.jellyvault.app.catalog.shelves.ShelfScope
+import tv.jellyvault.app.catalog.shelves.ShelfSource
 import tv.jellyvault.app.catalog.shelves.VarietyMigration
 import tv.jellyvault.app.catalog.taste.Recommender
 import tv.jellyvault.app.catalog.tmdb.TmdbException
@@ -119,6 +121,7 @@ class HomeSettingsService
         private val catalogRepository: CatalogRepository,
         private val recommender: Recommender,
         private val tmdbAccount: TmdbAccountRepository,
+        private val shelfSource: ShelfSource,
     ) {
         @OptIn(ExperimentalSerializationApi::class)
         val jsonParser =
@@ -1316,7 +1319,10 @@ class HomeSettingsService
                                     }
 
                                     is HomeRowConfig.TmdbShelf -> {
-                                        ShelfCatalog.byId(row.shelfId)?.let { catalogRepository.shelfRow(it, LocalDate.now()) }.orEmpty()
+                                        val today = LocalDate.now()
+                                        // Frozen for the period: the same plan the home shows
+                                        val above = shelfSource.plan(ShelfScope.HOME, today).takeWhile { it != row.shelfId }
+                                        ShelfCatalog.byId(row.shelfId)?.let { catalogRepository.shelfRow(it, today, above) }.orEmpty()
                                     }
 
                                     is HomeRowConfig.TmdbTrending -> {

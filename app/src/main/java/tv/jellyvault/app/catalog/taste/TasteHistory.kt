@@ -37,8 +37,9 @@ data class TasteHistory(
     val recentPlays: Int = 0,
 )
 
-const val MAX_TASTE_SEEDS = 16
-const val MAX_NEGATIVE_SEEDS = 4
+/** Enough for every liked title: with few seeds, the 9s and 10s leave no room for an 8 */
+const val MAX_TASTE_SEEDS = 100
+const val MAX_NEGATIVE_SEEDS = 20
 private const val LIKED_MIN_RATING = 8.0
 private const val DISLIKED_MAX_RATING = 5.0
 

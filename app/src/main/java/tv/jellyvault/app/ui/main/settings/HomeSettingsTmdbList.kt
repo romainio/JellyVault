@@ -35,7 +35,7 @@ fun HomeSettingsTmdbList(
                 HomeRowConfig.TmdbTrending(TmdbMediaType.MOVIE),
                 HomeRowConfig.TmdbTrending(TmdbMediaType.TV),
             ) + externalOptions + personalRows() + HomeRowConfig.TmdbWatchlist() + HomeRowConfig.TmdbShelves() +
-                CatalogGenre.entries.map { HomeRowConfig.TmdbGenre(it) }
+                CatalogGenre.OFFERED.map { HomeRowConfig.TmdbGenre(it) }
         }
     Column(modifier = modifier) {
         TitleText(stringResource(R.string.add_row_for, stringResource(R.string.catalog_tmdb_rows)))

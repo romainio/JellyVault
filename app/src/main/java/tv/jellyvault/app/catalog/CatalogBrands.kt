@@ -114,7 +114,6 @@ fun relatedStudios(genre: CatalogGenre): List<CatalogStudio> =
         CatalogGenre.FAMILY -> listOf(CatalogStudio.WALT_DISNEY, CatalogStudio.ILLUMINATION)
         CatalogGenre.SCIENCE_FICTION -> listOf(CatalogStudio.LUCASFILM, CatalogStudio.MARVEL_STUDIOS)
         CatalogGenre.ACTION -> listOf(CatalogStudio.MARVEL_STUDIOS)
-        CatalogGenre.HORROR -> listOf(CatalogStudio.BLUMHOUSE)
         CatalogGenre.DRAMA -> listOf(CatalogStudio.A24)
         else -> emptyList()
     }

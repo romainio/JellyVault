@@ -129,12 +129,12 @@ class CatalogRepositoryTest {
     @Test
     fun genre_without_tv_equivalent_uses_movies_only() =
         runTest {
-            coEvery { tmdb.discover(genreQuery(CatalogGenre.HORROR, TmdbMediaType.MOVIE), 1) } returns
+            coEvery { tmdb.discover(genreQuery(CatalogGenre.MUSIC, TmdbMediaType.MOVIE), 1) } returns
                 page(listOf(item(5, TmdbMediaType.MOVIE)))
             coEvery { index.awaitIndex(any()) } returns emptyMap()
 
-            assertEquals(1, repo.genreRow(CatalogGenre.HORROR, CatalogMediaType.BOTH).size)
-            assertEquals(0, repo.genreRow(CatalogGenre.HORROR, CatalogMediaType.TV).size)
+            assertEquals(1, repo.genreRow(CatalogGenre.MUSIC, CatalogMediaType.BOTH).size)
+            assertEquals(0, repo.genreRow(CatalogGenre.MUSIC, CatalogMediaType.TV).size)
         }
 
     @Test
